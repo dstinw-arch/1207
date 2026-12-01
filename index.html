@@ -241,7 +241,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
   <div class="login card">
     <div class="logo">福</div>
     <h1>福利品銷帳系統</h1>
-    <p class="sub muted">115 年度・v14</p>
+    <p class="sub muted">115 年度・v16</p>
     <div class="field"><span>單位</span>
       <select id="lgBranch"></select>
     </div>
@@ -370,7 +370,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
         <div class="tablebox" style="margin-top:14px;max-height:none"><table id="calTfTable"></table></div>
       </div>
       <div class="card" id="calGiftCard">
-        <h2 id="cgTitle">公關室送出登記 <span class="muted" style="font-size:15px;font-weight:400">（從總社月曆扣，分社看不到）</span></h2>
+        <h2 id="cgTitle">公關室送出登記 <span class="muted" style="font-size:15px;font-weight:400">（從總社月曆扣；分社只看得到總數，看不到明細）</span></h2>
         <div id="cgForm">
         <div class="tform" style="grid-template-columns:repeat(4,auto)">
           <label class="field"><span>日期</span><input type="date" id="cgDate"></label>
@@ -465,7 +465,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
       </div>
     </div>
   </div>
-  <footer>福利品銷帳系統・v14</footer>
+  <footer>福利品銷帳系統・v16</footer>
 </section>
 
 <div id="printArea"></div>
@@ -475,20 +475,23 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
 <script>
 const SUPABASE_URL = 'https://euzcnkxxqwvkzutopwau.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_iW5bLz3gFFVvCP6MLTRIww_YZTOkNGb';
-const APP_VER = '14';
+const APP_VER = '16';
+/* 登入一天有效：關掉瀏覽器再開不用重登；過了午夜（隔天）自動登出。
+   用福利品自己的儲存名稱，不會跟敬老金系統的登入混在一起。 */
+const memStore = (() => { const m = {}; return { getItem:k => (k in m ? m[k] : null), setItem:(k,v) => { m[k] = v; }, removeItem:k => { delete m[k]; } }; })();
+const authStore = (() => { try { localStorage.setItem('__t','1'); localStorage.removeItem('__t'); return localStorage; } catch(e){ return memStore; } })();
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true }   // 關掉分頁／瀏覽器就要重新登入
+  auth: { storage: authStore, storageKey: 'gift-auth', persistSession: true, autoRefreshToken: true }
 });
-try { Object.keys(localStorage).filter(k => k.startsWith('sb-')).forEach(k => localStorage.removeItem(k)); } catch(e){}  // 清掉舊版留在電腦上的登入
-const IDLE_MS = 15 * 60 * 1000;
-let lastAct = Date.now();
-['click','keydown','touchstart','mousemove','scroll'].forEach(ev => window.addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true }));
-setInterval(async () => {
-  if (ME && Date.now() - lastAct > IDLE_MS) {
-    await sb.auth.signOut(); $('qResult').innerHTML = ''; showLogin();
-    $('lgErr').textContent = '閒置超過 15 分鐘，已自動登出，請重新登入';
-  }
-}, 30000);
+try { Object.keys(sessionStorage).filter(k => k.startsWith('sb-')).forEach(k => sessionStorage.removeItem(k)); } catch(e){}  // 清掉舊版（15 分鐘版）的登入
+const twToday = () => new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Taipei' }).format(new Date());
+const loginDay = { get(){ try { return authStore.getItem('gift-login-day'); } catch(e){ return null; } },
+                   set(){ try { authStore.setItem('gift-login-day', twToday()); } catch(e){} } };
+async function dayExpired(){
+  await sb.auth.signOut(); $('qResult').innerHTML = ''; showLogin();
+  $('lgErr').textContent = '已經是新的一天，請重新登入';
+}
+setInterval(() => { if (ME && loginDay.get() !== twToday()) dayExpired(); }, 60000);
 
 const BRANCHES = [
   ['0016','營業部'],['0025','水碓'],['0034','竹圍'],['0043','英專'],['0052','義山'],['0061','三芝'],
@@ -562,6 +565,7 @@ async function doLogin(){
   $('lgBtn').disabled = false;
   if (error) { $('lgErr').textContent = '密碼錯誤'; return; }
   try { localStorage.setItem('elder_branch', code); } catch(e){}
+  loginDay.set();
   $('lgPw').value = '';
   await enter();
 }
@@ -1301,16 +1305,21 @@ function setupCal(){
   const opt = ([c,n]) => `<option value="${c}">${c} ${n}</option>`;
   const branch = !ME.is_admin && !ME.is_pr;
   $('calReportCard').classList.toggle('hidden', !branch);
-  $('calTfCard').classList.toggle('hidden', !!ME.is_pr);
   $('calGiftCard').classList.toggle('hidden', !calPriv());
   if (branch) {
     $('calTfFrom').innerHTML = opt([ME.branch_code, ME.branch_name]); $('calTfFrom').disabled = true;
     $('calTfTo').innerHTML = BRANCHES.filter(([c]) => c !== ME.branch_code).map(opt).join('');
     $('calTfDateWrap').classList.add('hidden');
-    $('calTfHint').textContent = '由撥出的分社登記，對方的月曆數量會自動增加。登記錯了當天可以自己取消。';
+    $('calTfHint').textContent = '由撥出的分社登記，對方的月曆數量會自動增加。登記錯了當天可以自己取消，隔天請洽公關室。';
   }
   // 管理員：月曆調撥、公關室送出只能看
   $('calTfForm').classList.toggle('hidden', !!ME.is_admin);
+  if (ME.is_pr) {
+    $('calTfFrom').innerHTML = BRANCHES.map(opt).join(''); $('calTfFrom').disabled = false;
+    $('calTfTo').innerHTML = BRANCHES.map(opt).join(''); $('calTfTo').selectedIndex = 1;
+    $('calTfDateWrap').classList.remove('hidden'); $('calTfDate').value = todayKey();
+    $('calTfHint').textContent = '公關室可登記任何分社之間的月曆調撥、可指定日期，也可以取消任何一筆。';
+  }
   $('cgForm').classList.toggle('hidden', !ME.is_pr);
   if (ME.is_admin) $('calTfHint').textContent = '月曆調撥由撥出的分社登記；管理員只能檢視。';
   $('cgDate').value = todayKey();
@@ -1433,7 +1442,7 @@ $('calTfBtn').onclick = async () => {
   if ($('calTfFrom').value === $('calTfTo').value) { toast('撥出和調入不能是同一個分社', true); return; }
   if (!confirm(`月曆 ${qty} 本\n${brName($('calTfFrom').value)} → ${brName($('calTfTo').value)}\n確定登記？`)) return;
   try { await rpc('gift_transfer_add', { p_item:'cal', p_from: $('calTfFrom').value, p_to: $('calTfTo').value, p_qty: qty,
-          p_date: ME.is_admin ? ($('calTfDate').value || todayKey()) : null, p_note: $('calTfNote').value });
+          p_date: ME.is_pr ? ($('calTfDate').value || todayKey()) : null, p_note: $('calTfNote').value });
     toast('已登記月曆調撥'); $('calTfQty').value=''; $('calTfNote').value=''; loadCal(); }
   catch(e){ toast(e.message, true); }
 };
@@ -1541,7 +1550,10 @@ $('rpCsv').onclick = () => csvDownload(`福利品補發名單_${todayKey()}.csv`
 
 /* ---------- 啟動 ---------- */
 initLogin();
-sb.auth.getSession().then(({ data }) => data.session ? enter() : showLogin());
+sb.auth.getSession().then(async ({ data }) => {
+  if (data.session && loginDay.get() !== twToday()) { await dayExpired(); return; }
+  data.session ? enter() : showLogin();
+});
 </script>
 </body>
 </html>
