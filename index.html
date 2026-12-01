@@ -241,7 +241,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
   <div class="login card">
     <div class="logo">福</div>
     <h1>福利品銷帳系統</h1>
-    <p class="sub muted">115 年度・v11</p>
+    <p class="sub muted">115 年度・v12</p>
     <div class="field"><span>單位</span>
       <select id="lgBranch"></select>
     </div>
@@ -352,7 +352,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
         <div class="calbig" id="calMine"></div>
         <div class="tform" style="grid-template-columns:auto auto auto">
           <label class="field"><span>今天剩下（本）</span><input type="text" id="calRemain" inputmode="numeric" style="width:140px;font-size:22px"></label>
-          <label class="field"><span>回報經辦</span><input type="text" id="calStaff" style="width:160px"></label>
+          <label class="field"><span>回報經辦</span><input type="text" id="calStaff" style="width:160px" autocomplete="off" placeholder="請填名字"></label>
           <button class="btn btn-main" id="calSend">送出回報</button>
         </div>
       </div>
@@ -465,7 +465,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
       </div>
     </div>
   </div>
-  <footer>福利品銷帳系統・v11</footer>
+  <footer>福利品銷帳系統・v12</footer>
 </section>
 
 <div id="printArea"></div>
@@ -475,7 +475,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
 <script>
 const SUPABASE_URL = 'https://euzcnkxxqwvkzutopwau.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_iW5bLz3gFFVvCP6MLTRIww_YZTOkNGb';
-const APP_VER = '11';
+const APP_VER = '12';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true }   // 關掉分頁／瀏覽器就要重新登入
 });
@@ -1308,7 +1308,6 @@ function setupCal(){
     $('calTfTo').innerHTML = BRANCHES.filter(([c]) => c !== ME.branch_code).map(opt).join('');
     $('calTfDateWrap').classList.add('hidden');
     $('calTfHint').textContent = '由撥出的分社登記，對方的月曆數量會自動增加。登記錯了當天可以自己取消。';
-    $('calStaff').value = staffName();
   }
   // 管理員：月曆調撥、公關室送出只能看
   $('calTfForm').classList.toggle('hidden', !!ME.is_admin);
@@ -1423,8 +1422,7 @@ $('calSend').onclick = async () => {
   if (avail != null && n > avail && !confirm(`剩下 ${n} 本比本社原始＋調入－撥出（${avail} 本）還多，確定沒填錯？`)) return;
   if (r && r.last && r.last.report_date !== CAL.today && n > r.last.remaining && !confirm(`比上次回報（${r.last.remaining} 本）還多，確定沒填錯？`)) return;
   if (!$('calStaff').value.trim()) { toast('請填回報經辦', true); $('calStaff').focus(); return; }
-  saveStaff($('calStaff').value.trim());
-  try { await rpc('gift_cal_report', { p_remaining: n, p_staff: $('calStaff').value }); toast(`已回報：今天剩 ${n} 本`); $('calRemain').value=''; loadCal(); }
+  try { await rpc('gift_cal_report', { p_remaining: n, p_staff: $('calStaff').value }); toast(`已回報：今天剩 ${n} 本`); $('calRemain').value=''; $('calStaff').value=''; loadCal(); }
   catch(e){ toast(e.message, true); }
 };
 $('calRemain').onkeydown = e => { if (e.key === 'Enter') $('calSend').click(); };
