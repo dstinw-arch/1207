@@ -241,7 +241,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
   <div class="login card">
     <div class="logo">福</div>
     <h1>福利品銷帳系統</h1>
-    <p class="sub muted">115 年度・v12</p>
+    <p class="sub muted">115 年度・v13</p>
     <div class="field"><span>單位</span>
       <select id="lgBranch"></select>
     </div>
@@ -348,10 +348,10 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
     <div id="tab-cal" class="hidden">
       <div class="card" id="calReportCard">
         <h2>今日月曆回報</h2>
-        <div class="muted" style="margin:-4px 0 6px">從 115/12/7（一）開始，每天下班前回報本社「目前剩下幾本」。同一天填錯可以直接重填，以最後一次為準。</div>
+        <div class="muted" style="margin:-4px 0 6px">從 115/12/7（一）開始，每天下班前回報本社「今天發了幾本」，剩餘數量系統會自動扣。同一天填錯可以直接重填，以最後一次為準。</div>
         <div class="calbig" id="calMine"></div>
         <div class="tform" style="grid-template-columns:auto auto auto">
-          <label class="field"><span>今天剩下（本）</span><input type="text" id="calRemain" inputmode="numeric" style="width:140px;font-size:22px"></label>
+          <label class="field"><span>今天發了（本）</span><input type="text" id="calRemain" inputmode="numeric" style="width:140px;font-size:22px"></label>
           <label class="field"><span>回報經辦</span><input type="text" id="calStaff" style="width:160px" autocomplete="off" placeholder="請填名字"></label>
           <button class="btn btn-main" id="calSend">送出回報</button>
         </div>
@@ -396,7 +396,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
         <div class="tablebox"><table id="calAll"></table></div>
       </div>
       <div class="card">
-        <h2>每日回報紀錄（剩餘本數）</h2>
+        <h2>每日回報紀錄（每天發出本數）</h2>
         <div class="muted" id="calMxHint" style="margin:-4px 0 10px"></div>
         <div class="tablebox"><table id="calMatrix"></table></div>
         <div style="margin-top:10px"><button class="btn btn-soft" id="calCsv">下載月曆統計 CSV</button></div>
@@ -465,7 +465,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
       </div>
     </div>
   </div>
-  <footer>福利品銷帳系統・v12</footer>
+  <footer>福利品銷帳系統・v13</footer>
 </section>
 
 <div id="printArea"></div>
@@ -475,7 +475,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
 <script>
 const SUPABASE_URL = 'https://euzcnkxxqwvkzutopwau.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_iW5bLz3gFFVvCP6MLTRIww_YZTOkNGb';
-const APP_VER = '12';
+const APP_VER = '13';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true }   // 關掉分頁／瀏覽器就要重新登入
 });
@@ -1292,7 +1292,7 @@ function renderStock(){
   });
 }
 
-/* ---------- 月曆（分社每日回報剩餘／調撥／公關室送出） ---------- */
+/* ---------- 月曆（分社每日回報發出本數／調撥／公關室送出） ---------- */
 let CAL = null;
 const CAL_BOX = 50;
 const CAL_START = '2026-12-07';   // 月曆回報開始日
@@ -1316,11 +1316,11 @@ function setupCal(){
   $('cgDate').value = todayKey();
   if (ME.is_admin) $('cgTitle').innerHTML = '公關室送出紀錄 <span class="muted" style="font-size:15px;font-weight:400">（從總社月曆扣；管理員只能檢視）</span>';
   $('calAllHint').textContent = calPriv()
-    ? '已發出＝原始＋調入－撥出－公關送出－最新回報剩餘（算到回報那天為止）。「改原始」可修改原始數量。'
-    : '已發出＝原始＋調入－撥出－最新回報剩餘（算到回報那天為止）。';
+    ? '剩餘＝原始＋調入－撥出－公關送出－累計已發。「改原始」可修改原始數量。'
+    : '剩餘＝原始＋調入－撥出－累計已發（分社每天回報的發出本數加總）。';
   $('calMxHint').textContent = calPriv()
-    ? '紅色「未回報」＝那天沒有回報。點任何一格可以修正或補填該分社那天的剩餘數量。'
-    : '每天各分社回報的剩餘本數；紅色「未回報」＝那天沒有回報。';
+    ? '紅色「未回報」＝那天沒有回報。點任何一格可以修正或補填該分社那天的發出本數。'
+    : '每天各分社回報的發出本數；紅色「未回報」＝那天沒有回報。';
 }
 async function loadCal(){
   try { CAL = await rpc('gift_cal_overview'); } catch(e){ toast(e.message, true); return; }
@@ -1332,14 +1332,13 @@ function calRows(){
   return (CAL.stock || []).map(s => {
     const code = s.branch_code;
     const mine = Rp.filter(r => r.branch_code === code);
-    const last = mine.length ? mine[mine.length-1] : null;
-    const upto = d => ({
-      tin:  T.filter(t => t.to_branch===code && (!d || t.biz_date<=d)).reduce((a,t)=>a+t.qty,0),
-      tout: T.filter(t => t.from_branch===code && (!d || t.biz_date<=d)).reduce((a,t)=>a+t.qty,0),
-      pr:   code==='0016' ? P.filter(g => !d || g.give_date<=d).reduce((a,g)=>a+g.qty,0) : 0 });
-    const all = upto(null), atLast = last ? upto(last.report_date) : null;
-    const issued = last ? s.qty + atLast.tin - atLast.tout - atLast.pr - last.remaining : null;
-    return { code, orig:s.qty, ...all, last, issued, todayDone: CAL.today < CAL_START || !!mine.find(r => r.report_date === CAL.today) };
+    const tin  = T.filter(t => t.to_branch===code).reduce((a,t)=>a+t.qty,0);
+    const tout = T.filter(t => t.from_branch===code).reduce((a,t)=>a+t.qty,0);
+    const pr   = code==='0016' ? P.reduce((a,g)=>a+g.qty,0) : 0;
+    const used = mine.reduce((a,r)=>a+r.issued,0);
+    const todayRep = mine.find(r => r.report_date === CAL.today) || null;
+    return { code, orig:s.qty, tin, tout, pr, used, left: s.qty + tin - tout - pr - used, todayRep,
+             todayDone: CAL.today < CAL_START || !!todayRep };
   });
 }
 function renderCal(){
@@ -1351,11 +1350,10 @@ function renderCal(){
     $('calRemain').disabled = notYet; $('calStaff').disabled = notYet; $('calSend').disabled = notYet;
     $('calSend').textContent = notYet ? '12/7 開始回報' : '送出回報';
     const r = rows.find(x => x.code === ME.branch_code) || {};
-    const todayRep = (CAL.reports||[]).find(x => x.branch_code===ME.branch_code && x.report_date===CAL.today);
-    $('calMine').innerHTML = [['原始數量', money(r.orig)], ['調入', money(r.tin)], ['撥出', money(r.tout)],
-      ['上次回報剩餘', r.last ? `${money(r.last.remaining)}` : '—', r.last ? rocDate(r.last.report_date) : '尚未回報'],
-      ['今天', CAL.today < CAL_START ? '12/7 開始' : todayRep ? `已回報 ${money(todayRep.remaining)}` : '尚未回報']]
-      .map(([k,v,s]) => `<div class="b"><div class="k">${k}</div><div class="v" style="${k==='今天'?'font-size:22px':''}">${v}</div>${s?`<div class="k">${s}</div>`:''}</div>`).join('');
+    $('calMine').innerHTML = [['原始數量', money(r.orig)], ['調入', money(r.tin)], ['撥出', money(r.tout)], ['累計已發', money(r.used)],
+      ['目前剩餘', money(r.left)],
+      ['今天', notYet ? '12/7 開始' : r.todayRep ? `已回報發 ${money(r.todayRep.issued)} 本` : '尚未回報']]
+      .map(([k,v]) => `<div class="b"><div class="k">${k}</div><div class="v" style="${k==='今天'?'font-size:22px':''}${k==='目前剩餘'&&r.left<0?';color:var(--bad)':''}">${v}</div></div>`).join('');
   }
   // 調撥紀錄
   const T = CAL.transfers || [];
@@ -1385,44 +1383,47 @@ function renderCal(){
   }
   // 各分社月曆
   const sum = k => rows.reduce((a,r)=>a+(r[k]||0),0);
-  const lastSum = rows.reduce((a,r)=>a+(r.last?r.last.remaining:0),0), issuedSum = rows.reduce((a,r)=>a+(r.issued||0),0);
-  $('calAll').innerHTML = `<thead><tr><th>分社</th><th>原始</th><th>調入</th><th>撥出</th>${priv?'<th>公關送出</th>':''}<th>最新回報剩餘</th><th>回報日</th><th>已發出</th>${priv?'<th></th>':''}</tr></thead><tbody>`
+  const notYet = CAL.today < CAL_START;
+  $('calAll').innerHTML = `<thead><tr><th>分社</th><th>原始</th><th>調入</th><th>撥出</th>${priv?'<th>公關送出</th>':''}<th>累計已發</th><th>剩餘</th><th>今日回報</th>${priv?'<th></th>':''}</tr></thead><tbody>`
     + rows.map(r => `<tr class="${branch && r.code===ME.branch_code ? 'me' : ''}"><td>${esc(brName(r.code))}</td><td>${money(r.orig)}</td>
         <td>${r.tin?money(r.tin):'－'}</td><td>${r.tout?money(r.tout):'－'}</td>${priv?`<td>${r.pr?money(r.pr):'－'}</td>`:''}
-        <td class="left">${r.last?money(r.last.remaining):'—'}</td>
-        <td>${r.last?shortDay(r.last.report_date):'—'}${r.todayDone?'':' <span class="tag pend">今日未回報</span>'}</td>
-        <td>${r.issued==null?'—':`<span class="${r.issued<0?'neg':''}">${money(r.issued)}</span>`}</td>
+        <td>${money(r.used)}</td><td class="${r.left<0?'neg':'left'}">${money(r.left)}</td>
+        <td>${notYet ? '—' : r.todayRep ? `發 ${money(r.todayRep.issued)}` : '<span class="tag pend">今日未回報</span>'}</td>
         ${priv?`<td><button class="btn btn-soft" style="font-size:14px;padding:3px 8px" data-corig="${r.code}">改原始</button></td>`:''}</tr>`).join('')
     + `<tr class="sum"><td>合計</td><td>${money(sum('orig'))}</td><td>${money(sum('tin'))}</td><td>${money(sum('tout'))}</td>${priv?`<td>${money(sum('pr'))}</td>`:''}
-        <td>${money(lastSum)}</td><td></td><td>${money(issuedSum)}</td>${priv?'<td></td>':''}</tr></tbody>`;
+        <td>${money(sum('used'))}</td><td>${money(sum('left'))}</td><td>${notYet ? '' : `${rows.filter(r=>r.todayRep).length} / ${rows.length} 已回報`}</td>${priv?'<td></td>':''}</tr></tbody>`;
   $('calAll').querySelectorAll('[data-corig]').forEach(b => b.onclick = async () => {
     const c = b.dataset.corig, r = rows.find(x => x.code===c);
     const v = prompt(`${brName(c)} 月曆原始數量（本）：`, r.orig); if (v == null) return;
     const n = parseInt(String(v).replace(/\D/g,''), 10); if (isNaN(n)) { toast('數量不正確', true); return; }
     try { await rpc('gift_cal_stock_set', { p_branch: c, p_qty: n }); toast('已修改'); loadCal(); } catch(e){ toast(e.message, true); }
   });
-  // 每日回報紀錄（分社 × 日期）
+  // 每日回報紀錄（分社 × 日期，每天發出本數）
   const days = [...new Set((CAL.reports||[]).map(r => r.report_date).concat(CAL.today >= CAL_START ? [CAL.today] : []))].sort();
   const get = (c,d) => (CAL.reports||[]).find(r => r.branch_code===c && r.report_date===d);
-  $('calMatrix').innerHTML = !days.length ? `<tbody><tr><td class="muted">月曆回報從 115 年 12 月 7 日（一）開始，到時這裡會列出每天各分社的剩餘本數。</td></tr></tbody>` : `<thead><tr><th>分社</th>${days.map(d=>`<th>${shortDay(d)}</th>`).join('')}</tr></thead><tbody>`
+  const daySum = d => (CAL.reports||[]).filter(r => r.report_date===d).reduce((a,r)=>a+r.issued,0);
+  $('calMatrix').innerHTML = !days.length ? `<tbody><tr><td class="muted">月曆回報從 115 年 12 月 7 日（一）開始，到時這裡會列出每天各分社發出的本數。</td></tr></tbody>`
+    : `<thead><tr><th>分社</th>${days.map(d=>`<th>${shortDay(d)}</th>`).join('')}<th>合計</th></tr></thead><tbody>`
     + rows.map(r => `<tr><td>${esc(brName(r.code))}</td>${days.map(d => { const x = get(r.code,d);
-        return `<td class="${x?'':'miss'} ${priv?'fix':''}" ${priv?`data-fix="${r.code}|${d}"`:''} title="${x?esc(`${x.updated_by||''} ${tw(x.updated_at)}`):''}">${x?money(x.remaining):'未回報'}</td>`; }).join('')}</tr>`).join('')
-    + `<tr class="sum"><td>回報家數</td>${days.map(d => `<td>${rows.filter(r=>get(r.code,d)).length} / ${rows.length}</td>`).join('')}</tr></tbody>`;
+        return `<td class="${x?'':'miss'} ${priv?'fix':''}" ${priv?`data-fix="${r.code}|${d}"`:''} title="${x?esc(`${x.updated_by||''} ${tw(x.updated_at)}`):''}">${x?money(x.issued):'未回報'}</td>`; }).join('')}<td><b>${money(r.used)}</b></td></tr>`).join('')
+    + `<tr class="sum"><td>當天合計</td>${days.map(d => `<td>${money(daySum(d))}</td>`).join('')}<td>${money(sum('used'))}</td></tr>`
+    + `<tr class="sum"><td>回報家數</td>${days.map(d => `<td>${rows.filter(r=>get(r.code,d)).length} / ${rows.length}</td>`).join('')}<td></td></tr></tbody>`;
   if (priv) $('calMatrix').querySelectorAll('[data-fix]').forEach(td => td.onclick = async () => {
     const [c,d] = td.dataset.fix.split('|'), x = get(c,d);
-    const v = prompt(`修正 ${brName(c)} ${rocDate(d)} 剩餘本數（清空＝刪除這天回報）：`, x ? x.remaining : ''); if (v == null) return;
+    const v = prompt(`修正 ${brName(c)} ${rocDate(d)} 發出本數（清空＝刪除這天回報）：`, x ? x.issued : ''); if (v == null) return;
     const s = String(v).replace(/\D/g,'');
-    try { await rpc('gift_cal_report_fix', { p_branch: c, p_date: d, p_remaining: s==='' ? null : parseInt(s,10) }); toast('已修正'); loadCal(); } catch(e){ toast(e.message, true); }
+    try { await rpc('gift_cal_report_fix', { p_branch: c, p_date: d, p_issued: s==='' ? null : parseInt(s,10) }); toast('已修正'); loadCal(); } catch(e){ toast(e.message, true); }
   });
 }
 $('calSend').onclick = async () => {
-  const s = $('calRemain').value.replace(/\D/g,''); if (s==='') { toast('請輸入今天剩下幾本', true); return; }
-  const n = parseInt(s,10), r = calRows().find(x => x.code===ME.branch_code);
-  const avail = r ? r.orig + r.tin - r.tout : null;
-  if (avail != null && n > avail && !confirm(`剩下 ${n} 本比本社原始＋調入－撥出（${avail} 本）還多，確定沒填錯？`)) return;
-  if (r && r.last && r.last.report_date !== CAL.today && n > r.last.remaining && !confirm(`比上次回報（${r.last.remaining} 本）還多，確定沒填錯？`)) return;
+  const s = $('calRemain').value.replace(/\D/g,''); if (s==='') { toast('請輸入今天發了幾本', true); return; }
   if (!$('calStaff').value.trim()) { toast('請填回報經辦', true); $('calStaff').focus(); return; }
-  try { await rpc('gift_cal_report', { p_remaining: n, p_staff: $('calStaff').value }); toast(`已回報：今天剩 ${n} 本`); $('calRemain').value=''; $('calStaff').value=''; loadCal(); }
+  const n = parseInt(s,10), r = calRows().find(x => x.code===ME.branch_code);
+  if (r) {
+    const leftBefore = r.left + (r.todayRep ? r.todayRep.issued : 0);   // 今天重填：先把今天原本回報的加回來
+    if (n > leftBefore && !confirm(`今天發 ${n} 本，比本社目前剩餘（${leftBefore} 本）還多，確定沒填錯？`)) return;
+  }
+  try { await rpc('gift_cal_report', { p_issued: n, p_staff: $('calStaff').value }); toast(`已回報：今天發了 ${n} 本`); $('calRemain').value=''; $('calStaff').value=''; loadCal(); }
   catch(e){ toast(e.message, true); }
 };
 $('calRemain').onkeydown = e => { if (e.key === 'Enter') $('calSend').click(); };
@@ -1455,9 +1456,9 @@ $('cgCsv').onclick = () => { const G = (CAL && CAL.gifts) || [];
 $('calCsv').onclick = () => { if (!CAL) return; const rows = calRows(), priv = calPriv();
   const days = [...new Set((CAL.reports||[]).map(r => r.report_date))].sort();
   const get = (c,d) => (CAL.reports||[]).find(r => r.branch_code===c && r.report_date===d);
-  csvDownload(`月曆統計_${todayKey()}.csv`, [['分社代號','分社','原始','調入','撥出', ...(priv?['公關送出']:[]),'最新回報剩餘','回報日','已發出', ...days.map(d=>rocDate(d)+'剩餘')],
-    ...rows.map(r => [r.code, brName(r.code).slice(5), r.orig, r.tin, r.tout, ...(priv?[r.pr]:[]), r.last?r.last.remaining:'', r.last?rocDate(r.last.report_date):'', r.issued??'',
-      ...days.map(d => { const x = get(r.code,d); return x ? x.remaining : ''; })])]); };
+  csvDownload(`月曆統計_${todayKey()}.csv`, [['分社代號','分社','原始','調入','撥出', ...(priv?['公關送出']:[]),'累計已發','剩餘', ...days.map(d=>rocDate(d)+'發出')],
+    ...rows.map(r => [r.code, brName(r.code).slice(5), r.orig, r.tin, r.tout, ...(priv?[r.pr]:[]), r.used, r.left,
+      ...days.map(d => { const x = get(r.code,d); return x ? x.issued : ''; })])]); };
 
 $('clBranch').innerHTML = `<option value="">全部分社</option>` + BRANCHES.map(([c,n]) => `<option value="${c}">${c} ${n}</option>`).join('');
 ['clFilter','clBranch','clAmt'].forEach(id => $(id).oninput = renderClaims);
