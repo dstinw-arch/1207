@@ -241,7 +241,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
   <div class="login card">
     <div class="logo">福</div>
     <h1>福利品銷帳系統</h1>
-    <p class="sub muted">115 年度・v10</p>
+    <p class="sub muted">115 年度・v11</p>
     <div class="field"><span>單位</span>
       <select id="lgBranch"></select>
     </div>
@@ -348,7 +348,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
     <div id="tab-cal" class="hidden">
       <div class="card" id="calReportCard">
         <h2>今日月曆回報</h2>
-        <div class="muted" style="margin:-4px 0 6px">每天下班前回報本社「目前剩下幾本」。同一天填錯可以直接重填，以最後一次為準。</div>
+        <div class="muted" style="margin:-4px 0 6px">從 115/12/7（一）開始，每天下班前回報本社「目前剩下幾本」。同一天填錯可以直接重填，以最後一次為準。</div>
         <div class="calbig" id="calMine"></div>
         <div class="tform" style="grid-template-columns:auto auto auto">
           <label class="field"><span>今天剩下（本）</span><input type="text" id="calRemain" inputmode="numeric" style="width:140px;font-size:22px"></label>
@@ -465,7 +465,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
       </div>
     </div>
   </div>
-  <footer>福利品銷帳系統・v10</footer>
+  <footer>福利品銷帳系統・v11</footer>
 </section>
 
 <div id="printArea"></div>
@@ -475,7 +475,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
 <script>
 const SUPABASE_URL = 'https://euzcnkxxqwvkzutopwau.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_iW5bLz3gFFVvCP6MLTRIww_YZTOkNGb';
-const APP_VER = '10';
+const APP_VER = '11';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true }   // 關掉分頁／瀏覽器就要重新登入
 });
@@ -1295,6 +1295,7 @@ function renderStock(){
 /* ---------- 月曆（分社每日回報剩餘／調撥／公關室送出） ---------- */
 let CAL = null;
 const CAL_BOX = 50;
+const CAL_START = '2026-12-07';   // 月曆回報開始日
 const calPriv = () => ME && (ME.is_admin || ME.is_pr);
 function setupCal(){
   const opt = ([c,n]) => `<option value="${c}">${c} ${n}</option>`;
@@ -1339,7 +1340,7 @@ function calRows(){
       pr:   code==='0016' ? P.filter(g => !d || g.give_date<=d).reduce((a,g)=>a+g.qty,0) : 0 });
     const all = upto(null), atLast = last ? upto(last.report_date) : null;
     const issued = last ? s.qty + atLast.tin - atLast.tout - atLast.pr - last.remaining : null;
-    return { code, orig:s.qty, ...all, last, issued, todayDone: !!mine.find(r => r.report_date === CAL.today) };
+    return { code, orig:s.qty, ...all, last, issued, todayDone: CAL.today < CAL_START || !!mine.find(r => r.report_date === CAL.today) };
   });
 }
 function renderCal(){
@@ -1347,11 +1348,14 @@ function renderCal(){
   const rows = calRows(), priv = calPriv(), branch = !priv;
   // 分社：本社摘要＋今日回報
   if (branch) {
+    const notYet = CAL.today < CAL_START;
+    $('calRemain').disabled = notYet; $('calStaff').disabled = notYet; $('calSend').disabled = notYet;
+    $('calSend').textContent = notYet ? '12/7 開始回報' : '送出回報';
     const r = rows.find(x => x.code === ME.branch_code) || {};
     const todayRep = (CAL.reports||[]).find(x => x.branch_code===ME.branch_code && x.report_date===CAL.today);
     $('calMine').innerHTML = [['原始數量', money(r.orig)], ['調入', money(r.tin)], ['撥出', money(r.tout)],
       ['上次回報剩餘', r.last ? `${money(r.last.remaining)}` : '—', r.last ? rocDate(r.last.report_date) : '尚未回報'],
-      ['今天', todayRep ? `已回報 ${money(todayRep.remaining)}` : '尚未回報']]
+      ['今天', CAL.today < CAL_START ? '12/7 開始' : todayRep ? `已回報 ${money(todayRep.remaining)}` : '尚未回報']]
       .map(([k,v,s]) => `<div class="b"><div class="k">${k}</div><div class="v" style="${k==='今天'?'font-size:22px':''}">${v}</div>${s?`<div class="k">${s}</div>`:''}</div>`).join('');
   }
   // 調撥紀錄
@@ -1399,9 +1403,9 @@ function renderCal(){
     try { await rpc('gift_cal_stock_set', { p_branch: c, p_qty: n }); toast('已修改'); loadCal(); } catch(e){ toast(e.message, true); }
   });
   // 每日回報紀錄（分社 × 日期）
-  const days = [...new Set((CAL.reports||[]).map(r => r.report_date).concat([CAL.today]))].sort();
+  const days = [...new Set((CAL.reports||[]).map(r => r.report_date).concat(CAL.today >= CAL_START ? [CAL.today] : []))].sort();
   const get = (c,d) => (CAL.reports||[]).find(r => r.branch_code===c && r.report_date===d);
-  $('calMatrix').innerHTML = `<thead><tr><th>分社</th>${days.map(d=>`<th>${shortDay(d)}</th>`).join('')}</tr></thead><tbody>`
+  $('calMatrix').innerHTML = !days.length ? `<tbody><tr><td class="muted">月曆回報從 115 年 12 月 7 日（一）開始，到時這裡會列出每天各分社的剩餘本數。</td></tr></tbody>` : `<thead><tr><th>分社</th>${days.map(d=>`<th>${shortDay(d)}</th>`).join('')}</tr></thead><tbody>`
     + rows.map(r => `<tr><td>${esc(brName(r.code))}</td>${days.map(d => { const x = get(r.code,d);
         return `<td class="${x?'':'miss'} ${priv?'fix':''}" ${priv?`data-fix="${r.code}|${d}"`:''} title="${x?esc(`${x.updated_by||''} ${tw(x.updated_at)}`):''}">${x?money(x.remaining):'未回報'}</td>`; }).join('')}</tr>`).join('')
     + `<tr class="sum"><td>回報家數</td>${days.map(d => `<td>${rows.filter(r=>get(r.code,d)).length} / ${rows.length}</td>`).join('')}</tr></tbody>`;
