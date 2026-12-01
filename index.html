@@ -241,7 +241,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
   <div class="login card">
     <div class="logo">福</div>
     <h1>福利品銷帳系統</h1>
-    <p class="sub muted">115 年度・v9</p>
+    <p class="sub muted">115 年度・v10</p>
     <div class="field"><span>單位</span>
       <select id="lgBranch"></select>
     </div>
@@ -359,7 +359,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
       <div class="card" id="calTfCard">
         <h2>月曆調撥</h2>
         <div class="muted" id="calTfHint" style="margin:-4px 0 10px"></div>
-        <div class="tform">
+        <div class="tform" id="calTfForm">
           <label class="field"><span>撥出分社</span><select id="calTfFrom"></select></label>
           <label class="field"><span>調入分社</span><select id="calTfTo"></select></label>
           <label class="field"><span>數量（本）</span><input type="text" id="calTfQty" inputmode="numeric" style="width:100px"></label>
@@ -370,7 +370,8 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
         <div class="tablebox" style="margin-top:14px;max-height:none"><table id="calTfTable"></table></div>
       </div>
       <div class="card" id="calGiftCard">
-        <h2>公關室送出登記 <span class="muted" style="font-size:15px;font-weight:400">（從總社月曆扣，分社看不到）</span></h2>
+        <h2 id="cgTitle">公關室送出登記 <span class="muted" style="font-size:15px;font-weight:400">（從總社月曆扣，分社看不到）</span></h2>
+        <div id="cgForm">
         <div class="tform" style="grid-template-columns:repeat(4,auto)">
           <label class="field"><span>日期</span><input type="date" id="cgDate"></label>
           <div class="field"><span>數量</span>
@@ -383,6 +384,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
         <div class="tform" style="grid-template-columns:1fr auto;margin-top:10px">
           <label class="field"><span>備註（選填）</span><input type="text" id="cgNote"></label>
           <button class="btn btn-clay" id="cgBtn">登記送出</button>
+        </div>
         </div>
         <div class="muted" id="cgSum" style="margin-top:12px;font-weight:700"></div>
         <div class="tablebox" style="margin-top:8px;max-height:420px"><table id="cgTable"></table></div>
@@ -463,7 +465,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
       </div>
     </div>
   </div>
-  <footer>福利品銷帳系統・v9</footer>
+  <footer>福利品銷帳系統・v10</footer>
 </section>
 
 <div id="printArea"></div>
@@ -473,7 +475,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
 <script>
 const SUPABASE_URL = 'https://euzcnkxxqwvkzutopwau.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_iW5bLz3gFFVvCP6MLTRIww_YZTOkNGb';
-const APP_VER = '9';
+const APP_VER = '10';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true }   // 關掉分頁／瀏覽器就要重新登入
 });
@@ -1306,13 +1308,13 @@ function setupCal(){
     $('calTfDateWrap').classList.add('hidden');
     $('calTfHint').textContent = '由撥出的分社登記，對方的月曆數量會自動增加。登記錯了當天可以自己取消。';
     $('calStaff').value = staffName();
-  } else if (ME.is_admin) {
-    $('calTfFrom').innerHTML = BRANCHES.map(opt).join(''); $('calTfFrom').disabled = false;
-    $('calTfTo').innerHTML = BRANCHES.map(opt).join(''); $('calTfTo').selectedIndex = 1;
-    $('calTfDateWrap').classList.remove('hidden'); $('calTfDate').value = todayKey();
-    $('calTfHint').textContent = '管理員可登記任何分社之間的調撥、可指定日期。';
   }
+  // 管理員：月曆調撥、公關室送出只能看
+  $('calTfForm').classList.toggle('hidden', !!ME.is_admin);
+  $('cgForm').classList.toggle('hidden', !ME.is_pr);
+  if (ME.is_admin) $('calTfHint').textContent = '月曆調撥由撥出的分社登記；管理員只能檢視。';
   $('cgDate').value = todayKey();
+  if (ME.is_admin) $('cgTitle').innerHTML = '公關室送出紀錄 <span class="muted" style="font-size:15px;font-weight:400">（從總社月曆扣；管理員只能檢視）</span>';
   $('calAllHint').textContent = calPriv()
     ? '已發出＝原始＋調入－撥出－公關送出－最新回報剩餘（算到回報那天為止）。「改原始」可修改原始數量。'
     : '已發出＝原始＋調入－撥出－最新回報剩餘（算到回報那天為止）。';
@@ -1371,7 +1373,7 @@ function renderCal(){
     $('cgTable').innerHTML = `<thead><tr><th>日期</th><th class="n">數量</th><th>送給</th><th>誰去送</th><th>備註</th><th></th></tr></thead><tbody>`
       + (G.length ? G.map(g => `<tr><td>${rocDate(g.give_date)}</td><td class="n">${g.boxes ? `${g.boxes} 箱（${money(g.qty)} 本）` : `${money(g.qty)} 本`}</td>
           <td>${esc(g.recipient)}</td><td>${esc(g.deliverer||'')}</td><td>${esc(g.note||'')}</td>
-          <td><button class="btn btn-soft" style="font-size:15px;padding:4px 10px" data-cgcancel="${g.id}">刪除</button></td></tr>`).join('')
+          <td>${ME.is_pr ? `<button class="btn btn-soft" style="font-size:15px;padding:4px 10px" data-cgcancel="${g.id}">刪除</button>` : ''}</td></tr>`).join('')
         : `<tr><td colspan="6" class="muted">尚無送出紀錄</td></tr>`) + `</tbody>`;
     $('cgTable').querySelectorAll('[data-cgcancel]').forEach(b => b.onclick = async () => {
       if (!confirm('確定刪除這筆送出紀錄？')) return;
