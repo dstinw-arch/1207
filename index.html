@@ -163,6 +163,20 @@ tr.sum td{font-weight:900;background:#FFF4EC}
 @media (max-width:900px){.tform{grid-template-columns:1fr 1fr}}
 #ovBranch tr.sum td{border-top:2px solid var(--line)}
 .tablebox:has(#stockAll){max-height:none;overflow:visible}
+.tablebox:has(#calAll),.tablebox:has(#calMatrix){max-height:none}
+#calAll,#calMatrix{font-size:16px}
+#calAll th,#calAll td,#calMatrix th,#calMatrix td{text-align:center;padding:9px 6px;white-space:nowrap}
+#calAll th:first-child,#calAll td:first-child,#calMatrix th:first-child,#calMatrix td:first-child{text-align:left;padding-left:12px}
+#calAll td.left{font-weight:900;color:var(--deep)}
+#calAll td.neg{color:var(--bad);font-weight:900}
+#calAll tr.me td{background:var(--mist)}
+#calAll tr.sum td,#calMatrix tr.sum td{border-top:2px solid var(--line);font-weight:700}
+#calMatrix td.miss{color:var(--bad)}
+#calMatrix td.fix{cursor:pointer;text-decoration:underline dotted}
+.calbig{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 14px}
+.calbig .b{background:var(--mist);border-radius:12px;padding:10px 16px;min-width:120px}
+.calbig .b .k{font-size:15px;color:var(--ink2)} .calbig .b .v{font-size:28px;font-weight:900;color:var(--deep)}
+.unitpick{display:flex;gap:6px} .unitpick label{display:flex;align-items:center;gap:4px;font-size:17px}
 #stockAll{table-layout:fixed;font-size:16px}
 #stockAll thead tr:first-child th:first-child{width:140px;text-align:left;padding-left:12px}
 #stockAll th,#stockAll td{text-align:center;padding:9px 4px}
@@ -227,7 +241,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
   <div class="login card">
     <div class="logo">福</div>
     <h1>福利品銷帳系統</h1>
-    <p class="sub muted">115 年度・v7</p>
+    <p class="sub muted">115 年度・v9</p>
     <div class="field"><span>單位</span>
       <select id="lgBranch"></select>
     </div>
@@ -305,7 +319,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
 
     <!-- 管理員：庫存調撥 -->
     <div id="tab-stock" class="hidden">
-      <div class="card">
+      <div class="card" id="tfCard">
         <h2>登記分社間調撥</h2>
         <div class="muted" id="tfHint" style="margin:-4px 0 10px"></div>
         <div class="tform">
@@ -327,6 +341,63 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
         <h2>原始庫存（到貨數量）</h2>
         <div class="muted" style="margin-bottom:10px">數量有誤時可直接修改後按「儲存」。</div>
         <div class="tablebox" style="max-height:none;width:fit-content;max-width:100%"><table id="stockTable"></table></div>
+      </div>
+    </div>
+
+    <!-- 月曆 -->
+    <div id="tab-cal" class="hidden">
+      <div class="card" id="calReportCard">
+        <h2>今日月曆回報</h2>
+        <div class="muted" style="margin:-4px 0 6px">每天下班前回報本社「目前剩下幾本」。同一天填錯可以直接重填，以最後一次為準。</div>
+        <div class="calbig" id="calMine"></div>
+        <div class="tform" style="grid-template-columns:auto auto auto">
+          <label class="field"><span>今天剩下（本）</span><input type="text" id="calRemain" inputmode="numeric" style="width:140px;font-size:22px"></label>
+          <label class="field"><span>回報經辦</span><input type="text" id="calStaff" style="width:160px"></label>
+          <button class="btn btn-main" id="calSend">送出回報</button>
+        </div>
+      </div>
+      <div class="card" id="calTfCard">
+        <h2>月曆調撥</h2>
+        <div class="muted" id="calTfHint" style="margin:-4px 0 10px"></div>
+        <div class="tform">
+          <label class="field"><span>撥出分社</span><select id="calTfFrom"></select></label>
+          <label class="field"><span>調入分社</span><select id="calTfTo"></select></label>
+          <label class="field"><span>數量（本）</span><input type="text" id="calTfQty" inputmode="numeric" style="width:100px"></label>
+          <label class="field" id="calTfDateWrap"><span>日期</span><input type="date" id="calTfDate"></label>
+          <label class="field"><span>備註（選填）</span><input type="text" id="calTfNote" style="width:200px"></label>
+          <button class="btn btn-clay" id="calTfBtn">登記調撥</button>
+        </div>
+        <div class="tablebox" style="margin-top:14px;max-height:none"><table id="calTfTable"></table></div>
+      </div>
+      <div class="card" id="calGiftCard">
+        <h2>公關室送出登記 <span class="muted" style="font-size:15px;font-weight:400">（從總社月曆扣，分社看不到）</span></h2>
+        <div class="tform" style="grid-template-columns:repeat(4,auto)">
+          <label class="field"><span>日期</span><input type="date" id="cgDate"></label>
+          <div class="field"><span>數量</span>
+            <div style="display:flex;gap:8px;align-items:center"><input type="text" id="cgQty" inputmode="numeric" style="width:90px">
+              <div class="unitpick"><label><input type="radio" name="cgUnit" value="box" checked>箱（50本）</label><label><input type="radio" name="cgUnit" value="book">本</label></div></div>
+            <div class="muted" id="cgQtyHint" style="font-size:14px;margin-top:4px"></div></div>
+          <label class="field"><span>送給（單位或人）</span><input type="text" id="cgTo" placeholder="例：清水祖師廟、王里長" style="width:220px"></label>
+          <label class="field"><span>誰去送</span><input type="text" id="cgBy" style="width:120px"></label>
+        </div>
+        <div class="tform" style="grid-template-columns:1fr auto;margin-top:10px">
+          <label class="field"><span>備註（選填）</span><input type="text" id="cgNote"></label>
+          <button class="btn btn-clay" id="cgBtn">登記送出</button>
+        </div>
+        <div class="muted" id="cgSum" style="margin-top:12px;font-weight:700"></div>
+        <div class="tablebox" style="margin-top:8px;max-height:420px"><table id="cgTable"></table></div>
+        <div style="margin-top:10px"><button class="btn btn-soft" id="cgCsv">下載送出紀錄 CSV</button></div>
+      </div>
+      <div class="card">
+        <h2>各分社月曆 <span class="muted" style="font-size:15px;font-weight:400" id="calTime"></span></h2>
+        <div class="muted" id="calAllHint" style="margin:-4px 0 10px"></div>
+        <div class="tablebox"><table id="calAll"></table></div>
+      </div>
+      <div class="card">
+        <h2>每日回報紀錄（剩餘本數）</h2>
+        <div class="muted" id="calMxHint" style="margin:-4px 0 10px"></div>
+        <div class="tablebox"><table id="calMatrix"></table></div>
+        <div style="margin-top:10px"><button class="btn btn-soft" id="calCsv">下載月曆統計 CSV</button></div>
       </div>
     </div>
 
@@ -392,7 +463,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
       </div>
     </div>
   </div>
-  <footer>福利品銷帳系統・v7</footer>
+  <footer>福利品銷帳系統・v9</footer>
 </section>
 
 <div id="printArea"></div>
@@ -402,7 +473,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
 <script>
 const SUPABASE_URL = 'https://euzcnkxxqwvkzutopwau.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_iW5bLz3gFFVvCP6MLTRIww_YZTOkNGb';
-const APP_VER = '7';
+const APP_VER = '9';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true }   // 關掉分頁／瀏覽器就要重新登入
 });
@@ -423,6 +494,7 @@ const BRANCHES = [
   ['0131','林口'],['0140','板橋'],['0159','蘆洲'],['0168','三重']
 ];
 const ADMIN = ['9999','管理員'];
+const PR = ['8888','公關室'];
 const emailOf = code => `elder-${code}@example.com`;
 
 let ME = null, ADMIN_DATA = null, refreshTimer = null;
@@ -474,7 +546,7 @@ function saveStaff(v){ try { localStorage.setItem('elder_staff', v); } catch(e){
 /* ---------- 登入 ---------- */
 function initLogin(){
   $('lgBranch').innerHTML = BRANCHES.map(([c,n]) => `<option value="${c}">${c} ${n}</option>`).join('')
-    + `<option value="${ADMIN[0]}">管理員</option>`;
+    + `<option value="${ADMIN[0]}">管理員</option><option value="${PR[0]}">公關室</option>`;
   try { const last = localStorage.getItem('elder_branch'); if (last) $('lgBranch').value = last; } catch(e){}
   $('lgBtn').onclick = doLogin;
   $('lgPw').onkeydown = e => { if (e.key === 'Enter') doLogin(); };
@@ -492,19 +564,21 @@ async function doLogin(){
   await enter();
 }
 async function enter(){
-  try { ME = await rpc('elder_whoami'); }
+  try { ME = await rpc('gift_whoami'); }
   catch(e){ await sb.auth.signOut(); showLogin(); return; }
   $('loginView').classList.add('hidden');
   $('mainView').classList.remove('hidden');
-  $('whoBadge').textContent = ME.is_admin ? '管理員' : `${ME.branch_code} ${ME.branch_name}`;
+  $('whoBadge').textContent = ME.is_admin ? '管理員' : ME.is_pr ? '公關室' : `${ME.branch_code} ${ME.branch_name}`;
   const tabs = ME.is_admin
-    ? [['overview','發放總覽'],['recon','每日對帳'],['stock','庫存調撥'],['claims','銷帳明細'],['reprint','補發／地址'],['lookup','查詢'],['acct','帳號管理']]
-    : [['lookup','查詢銷帳'],['day','本社日報'],['stock','庫存調撥'],['reprint','補發／地址']];
+    ? [['overview','發放總覽'],['recon','每日對帳'],['stock','庫存調撥'],['cal','月曆'],['claims','銷帳明細'],['reprint','補發／地址'],['lookup','查詢'],['acct','帳號管理']]
+    : ME.is_pr
+    ? [['overview','發放總覽'],['stock','庫存'],['cal','月曆']]
+    : [['lookup','查詢銷帳'],['day','本社日報'],['stock','庫存調撥'],['cal','月曆回報'],['reprint','補發／地址']];
   $('tabs').innerHTML = tabs.map(([k,n]) => `<button data-tab="${k}">${n}</button>`).join('');
   $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
-  setupTransferForm();
+  setupTransferForm(); setupCal();
   showTab(tabs[0][0]);
-  if (ME.is_admin) { clearInterval(refreshTimer); refreshTimer = setInterval(loadAdmin, 60000); }
+  if (ME.is_admin || ME.is_pr) { clearInterval(refreshTimer); refreshTimer = setInterval(loadAdmin, 60000); }
 }
 function showLogin(){
   ME = null; clearInterval(refreshTimer);
@@ -513,12 +587,13 @@ function showLogin(){
 $('logoutBtn').onclick = async () => { await sb.auth.signOut(); $('qResult').innerHTML=''; showLogin(); };
 
 function showTab(k){
-  ['lookup','day','overview','recon','stock','claims','reprint','acct'].forEach(t => $('tab-'+t).classList.toggle('hidden', t!==k));
+  ['lookup','day','overview','recon','stock','cal','claims','reprint','acct'].forEach(t => $('tab-'+t).classList.toggle('hidden', t!==k));
   $('tabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab===k));
   if (k==='lookup') { updateBackfillBanner(); setTimeout(()=>$('qNo').focus(), 50); }
   if (k==='day') { loadDay(); loadSummary(); }
   if (k==='overview' || k==='claims' || k==='recon') loadAdmin();
   if (k==='stock') loadStock();
+  if (k==='cal') loadCal();
   if (k==='reprint') loadReprints();
   if (k==='acct') loadAccounts();
 }
@@ -1041,7 +1116,15 @@ async function loadAccounts(){
 
 /* ---------- 管理員 ---------- */
 async function loadAdmin(){
-  if (!ME || !ME.is_admin) return;
+  if (!ME || !(ME.is_admin || ME.is_pr)) return;
+  if (ME.is_pr) {
+    let d; try { d = await rpc('gift_pr_summary'); } catch(e){ toast(e.message, true); return; }
+    const claims = [];   // 只有彙總數字，展開成筆數供統計用（沒有社籍號碼）
+    d.agg.forEach(a => { for (let i = 0; i < a.n; i++) claims.push({ biz_date:a.biz_date, branch_code:a.branch_code, kind:a.kind }); });
+    ADMIN_DATA = { totals:d.totals, claims, stock:d.stock, transfers:d.transfers, alerts:[] };
+    $('ovTime').textContent = `更新於 ${tw(Date.now())}・每分鐘自動更新`;
+    renderOverview(); return;
+  }
   try { ADMIN_DATA = await rpc('gift_admin_all'); } catch(e){ toast(e.message, true); return; }
   $('ovTime').textContent = `更新於 ${tw(Date.now())}・每分鐘自動更新`;
   renderOverview(); renderClaims(); renderRecon();
@@ -1125,6 +1208,8 @@ const ITEM_NAME = { det:'洗衣精', oil:'葵花油' };
 let STOCK = null;
 function setupTransferForm(){
   const opt = ([c,n]) => `<option value="${c}">${c} ${n}</option>`;
+  $('tfCard').classList.toggle('hidden', !!ME.is_pr);
+  if (ME.is_pr) { $('stockOrigCard').classList.add('hidden'); return; }
   if (ME.is_admin) {
     $('tfFrom').innerHTML = BRANCHES.map(opt).join(''); $('tfFrom').disabled = false;
     $('tfTo').innerHTML = BRANCHES.map(opt).join(''); $('tfTo').selectedIndex = 1;
@@ -1185,7 +1270,7 @@ function renderStock(){
   const sub = ['原始','調入','撥出','已發','剩餘'];
   $('stockAll').innerHTML = `<thead><tr><th rowspan="2">分社</th><th colspan="5" class="g">洗衣精</th><th colspan="5" class="g">葵花油</th></tr>
     <tr>${[0,1].map(()=>sub.map((s,i)=>`<th${i?'':' class="g"'}>${s}</th>`).join('')).join('')}</tr></thead><tbody>`
-    + rows.map(r => `<tr class="${!ME.is_admin && r.code===ME.branch_code ? 'me' : ''}"><td>${esc(brName(r.code))}</td>${stk(r.det)}${stk(r.oil)}</tr>`).join('')
+    + rows.map(r => `<tr class="${!ME.is_admin && !ME.is_pr && r.code===ME.branch_code ? 'me' : ''}"><td>${esc(brName(r.code))}</td>${stk(r.det)}${stk(r.oil)}</tr>`).join('')
     + `<tr class="sum"><td>合計</td>${stk(tot.det)}${stk(tot.oil)}</tr></tbody>`;
   // 原始庫存（管理員可改）
   if (!ME.is_admin) return;
@@ -1204,6 +1289,171 @@ function renderStock(){
     try { await rpc('gift_stock_set', { p_branch: c, p_det: det, p_oil: oil }); toast('已儲存'); loadStock(); loadAdmin(); } catch(e){ toast(e.message, true); }
   });
 }
+
+/* ---------- 月曆（分社每日回報剩餘／調撥／公關室送出） ---------- */
+let CAL = null;
+const CAL_BOX = 50;
+const calPriv = () => ME && (ME.is_admin || ME.is_pr);
+function setupCal(){
+  const opt = ([c,n]) => `<option value="${c}">${c} ${n}</option>`;
+  const branch = !ME.is_admin && !ME.is_pr;
+  $('calReportCard').classList.toggle('hidden', !branch);
+  $('calTfCard').classList.toggle('hidden', !!ME.is_pr);
+  $('calGiftCard').classList.toggle('hidden', !calPriv());
+  if (branch) {
+    $('calTfFrom').innerHTML = opt([ME.branch_code, ME.branch_name]); $('calTfFrom').disabled = true;
+    $('calTfTo').innerHTML = BRANCHES.filter(([c]) => c !== ME.branch_code).map(opt).join('');
+    $('calTfDateWrap').classList.add('hidden');
+    $('calTfHint').textContent = '由撥出的分社登記，對方的月曆數量會自動增加。登記錯了當天可以自己取消。';
+    $('calStaff').value = staffName();
+  } else if (ME.is_admin) {
+    $('calTfFrom').innerHTML = BRANCHES.map(opt).join(''); $('calTfFrom').disabled = false;
+    $('calTfTo').innerHTML = BRANCHES.map(opt).join(''); $('calTfTo').selectedIndex = 1;
+    $('calTfDateWrap').classList.remove('hidden'); $('calTfDate').value = todayKey();
+    $('calTfHint').textContent = '管理員可登記任何分社之間的調撥、可指定日期。';
+  }
+  $('cgDate').value = todayKey();
+  $('calAllHint').textContent = calPriv()
+    ? '已發出＝原始＋調入－撥出－公關送出－最新回報剩餘（算到回報那天為止）。「改原始」可修改原始數量。'
+    : '已發出＝原始＋調入－撥出－最新回報剩餘（算到回報那天為止）。';
+  $('calMxHint').textContent = calPriv()
+    ? '紅色「未回報」＝那天沒有回報。點任何一格可以修正或補填該分社那天的剩餘數量。'
+    : '每天各分社回報的剩餘本數；紅色「未回報」＝那天沒有回報。';
+}
+async function loadCal(){
+  try { CAL = await rpc('gift_cal_overview'); } catch(e){ toast(e.message, true); return; }
+  $('calTime').textContent = `更新於 ${tw(Date.now())}`;
+  renderCal();
+}
+function calRows(){
+  const T = CAL.transfers || [], P = CAL.pr_total_by_date || [], Rp = CAL.reports || [];
+  return (CAL.stock || []).map(s => {
+    const code = s.branch_code;
+    const mine = Rp.filter(r => r.branch_code === code);
+    const last = mine.length ? mine[mine.length-1] : null;
+    const upto = d => ({
+      tin:  T.filter(t => t.to_branch===code && (!d || t.biz_date<=d)).reduce((a,t)=>a+t.qty,0),
+      tout: T.filter(t => t.from_branch===code && (!d || t.biz_date<=d)).reduce((a,t)=>a+t.qty,0),
+      pr:   code==='0016' ? P.filter(g => !d || g.give_date<=d).reduce((a,g)=>a+g.qty,0) : 0 });
+    const all = upto(null), atLast = last ? upto(last.report_date) : null;
+    const issued = last ? s.qty + atLast.tin - atLast.tout - atLast.pr - last.remaining : null;
+    return { code, orig:s.qty, ...all, last, issued, todayDone: !!mine.find(r => r.report_date === CAL.today) };
+  });
+}
+function renderCal(){
+  if (!CAL) return;
+  const rows = calRows(), priv = calPriv(), branch = !priv;
+  // 分社：本社摘要＋今日回報
+  if (branch) {
+    const r = rows.find(x => x.code === ME.branch_code) || {};
+    const todayRep = (CAL.reports||[]).find(x => x.branch_code===ME.branch_code && x.report_date===CAL.today);
+    $('calMine').innerHTML = [['原始數量', money(r.orig)], ['調入', money(r.tin)], ['撥出', money(r.tout)],
+      ['上次回報剩餘', r.last ? `${money(r.last.remaining)}` : '—', r.last ? rocDate(r.last.report_date) : '尚未回報'],
+      ['今天', todayRep ? `已回報 ${money(todayRep.remaining)}` : '尚未回報']]
+      .map(([k,v,s]) => `<div class="b"><div class="k">${k}</div><div class="v" style="${k==='今天'?'font-size:22px':''}">${v}</div>${s?`<div class="k">${s}</div>`:''}</div>`).join('');
+  }
+  // 調撥紀錄
+  const T = CAL.transfers || [];
+  $('calTfTable').innerHTML = `<thead><tr><th>日期</th><th>撥出分社</th><th>調入分社</th><th class="n">數量（本）</th><th>備註</th><th></th></tr></thead><tbody>`
+    + (T.length ? T.map(t => `<tr><td>${rocDate(t.biz_date)}</td><td>${esc(brName(t.from_branch))}</td><td>${esc(brName(t.to_branch))}</td>
+        <td class="n">${money(t.qty)}</td><td>${esc(t.note||'')}</td>
+        <td>${t.can_cancel ? `<button class="btn btn-soft" style="font-size:15px;padding:4px 10px" data-ctcancel="${t.id}">取消</button>` : ''}</td></tr>`).join('')
+      : `<tr><td colspan="6" class="muted">尚無月曆調撥</td></tr>`) + `</tbody>`;
+  $('calTfTable').querySelectorAll('[data-ctcancel]').forEach(b => b.onclick = async () => {
+    if (!confirm('確定取消這筆月曆調撥？')) return;
+    try { await rpc('gift_transfer_cancel', { p_id: +b.dataset.ctcancel }); toast('已取消'); loadCal(); } catch(e){ toast(e.message, true); }
+  });
+  // 公關室送出
+  if (priv) {
+    const G = CAL.gifts || [];
+    const tot = G.reduce((a,g)=>a+g.qty,0);
+    $('cgSum').textContent = `公關室累計送出 ${money(tot)} 本（約 ${Math.floor(tot/CAL_BOX)} 箱${tot%CAL_BOX?` 又 ${tot%CAL_BOX} 本`:''}），共 ${G.length} 筆`;
+    $('cgTable').innerHTML = `<thead><tr><th>日期</th><th class="n">數量</th><th>送給</th><th>誰去送</th><th>備註</th><th></th></tr></thead><tbody>`
+      + (G.length ? G.map(g => `<tr><td>${rocDate(g.give_date)}</td><td class="n">${g.boxes ? `${g.boxes} 箱（${money(g.qty)} 本）` : `${money(g.qty)} 本`}</td>
+          <td>${esc(g.recipient)}</td><td>${esc(g.deliverer||'')}</td><td>${esc(g.note||'')}</td>
+          <td><button class="btn btn-soft" style="font-size:15px;padding:4px 10px" data-cgcancel="${g.id}">刪除</button></td></tr>`).join('')
+        : `<tr><td colspan="6" class="muted">尚無送出紀錄</td></tr>`) + `</tbody>`;
+    $('cgTable').querySelectorAll('[data-cgcancel]').forEach(b => b.onclick = async () => {
+      if (!confirm('確定刪除這筆送出紀錄？')) return;
+      try { await rpc('gift_cal_gift_cancel', { p_id: +b.dataset.cgcancel }); toast('已刪除'); loadCal(); } catch(e){ toast(e.message, true); }
+    });
+  }
+  // 各分社月曆
+  const sum = k => rows.reduce((a,r)=>a+(r[k]||0),0);
+  const lastSum = rows.reduce((a,r)=>a+(r.last?r.last.remaining:0),0), issuedSum = rows.reduce((a,r)=>a+(r.issued||0),0);
+  $('calAll').innerHTML = `<thead><tr><th>分社</th><th>原始</th><th>調入</th><th>撥出</th>${priv?'<th>公關送出</th>':''}<th>最新回報剩餘</th><th>回報日</th><th>已發出</th>${priv?'<th></th>':''}</tr></thead><tbody>`
+    + rows.map(r => `<tr class="${branch && r.code===ME.branch_code ? 'me' : ''}"><td>${esc(brName(r.code))}</td><td>${money(r.orig)}</td>
+        <td>${r.tin?money(r.tin):'－'}</td><td>${r.tout?money(r.tout):'－'}</td>${priv?`<td>${r.pr?money(r.pr):'－'}</td>`:''}
+        <td class="left">${r.last?money(r.last.remaining):'—'}</td>
+        <td>${r.last?shortDay(r.last.report_date):'—'}${r.todayDone?'':' <span class="tag pend">今日未回報</span>'}</td>
+        <td>${r.issued==null?'—':`<span class="${r.issued<0?'neg':''}">${money(r.issued)}</span>`}</td>
+        ${priv?`<td><button class="btn btn-soft" style="font-size:14px;padding:3px 8px" data-corig="${r.code}">改原始</button></td>`:''}</tr>`).join('')
+    + `<tr class="sum"><td>合計</td><td>${money(sum('orig'))}</td><td>${money(sum('tin'))}</td><td>${money(sum('tout'))}</td>${priv?`<td>${money(sum('pr'))}</td>`:''}
+        <td>${money(lastSum)}</td><td></td><td>${money(issuedSum)}</td>${priv?'<td></td>':''}</tr></tbody>`;
+  $('calAll').querySelectorAll('[data-corig]').forEach(b => b.onclick = async () => {
+    const c = b.dataset.corig, r = rows.find(x => x.code===c);
+    const v = prompt(`${brName(c)} 月曆原始數量（本）：`, r.orig); if (v == null) return;
+    const n = parseInt(String(v).replace(/\D/g,''), 10); if (isNaN(n)) { toast('數量不正確', true); return; }
+    try { await rpc('gift_cal_stock_set', { p_branch: c, p_qty: n }); toast('已修改'); loadCal(); } catch(e){ toast(e.message, true); }
+  });
+  // 每日回報紀錄（分社 × 日期）
+  const days = [...new Set((CAL.reports||[]).map(r => r.report_date).concat([CAL.today]))].sort();
+  const get = (c,d) => (CAL.reports||[]).find(r => r.branch_code===c && r.report_date===d);
+  $('calMatrix').innerHTML = `<thead><tr><th>分社</th>${days.map(d=>`<th>${shortDay(d)}</th>`).join('')}</tr></thead><tbody>`
+    + rows.map(r => `<tr><td>${esc(brName(r.code))}</td>${days.map(d => { const x = get(r.code,d);
+        return `<td class="${x?'':'miss'} ${priv?'fix':''}" ${priv?`data-fix="${r.code}|${d}"`:''} title="${x?esc(`${x.updated_by||''} ${tw(x.updated_at)}`):''}">${x?money(x.remaining):'未回報'}</td>`; }).join('')}</tr>`).join('')
+    + `<tr class="sum"><td>回報家數</td>${days.map(d => `<td>${rows.filter(r=>get(r.code,d)).length} / ${rows.length}</td>`).join('')}</tr></tbody>`;
+  if (priv) $('calMatrix').querySelectorAll('[data-fix]').forEach(td => td.onclick = async () => {
+    const [c,d] = td.dataset.fix.split('|'), x = get(c,d);
+    const v = prompt(`修正 ${brName(c)} ${rocDate(d)} 剩餘本數（清空＝刪除這天回報）：`, x ? x.remaining : ''); if (v == null) return;
+    const s = String(v).replace(/\D/g,'');
+    try { await rpc('gift_cal_report_fix', { p_branch: c, p_date: d, p_remaining: s==='' ? null : parseInt(s,10) }); toast('已修正'); loadCal(); } catch(e){ toast(e.message, true); }
+  });
+}
+$('calSend').onclick = async () => {
+  const s = $('calRemain').value.replace(/\D/g,''); if (s==='') { toast('請輸入今天剩下幾本', true); return; }
+  const n = parseInt(s,10), r = calRows().find(x => x.code===ME.branch_code);
+  const avail = r ? r.orig + r.tin - r.tout : null;
+  if (avail != null && n > avail && !confirm(`剩下 ${n} 本比本社原始＋調入－撥出（${avail} 本）還多，確定沒填錯？`)) return;
+  if (r && r.last && r.last.report_date !== CAL.today && n > r.last.remaining && !confirm(`比上次回報（${r.last.remaining} 本）還多，確定沒填錯？`)) return;
+  if (!$('calStaff').value.trim()) { toast('請填回報經辦', true); $('calStaff').focus(); return; }
+  saveStaff($('calStaff').value.trim());
+  try { await rpc('gift_cal_report', { p_remaining: n, p_staff: $('calStaff').value }); toast(`已回報：今天剩 ${n} 本`); $('calRemain').value=''; loadCal(); }
+  catch(e){ toast(e.message, true); }
+};
+$('calRemain').onkeydown = e => { if (e.key === 'Enter') $('calSend').click(); };
+$('calTfBtn').onclick = async () => {
+  const qty = parseInt($('calTfQty').value.replace(/\D/g,''), 10);
+  if (!qty) { toast('請輸入數量', true); return; }
+  if ($('calTfFrom').value === $('calTfTo').value) { toast('撥出和調入不能是同一個分社', true); return; }
+  if (!confirm(`月曆 ${qty} 本\n${brName($('calTfFrom').value)} → ${brName($('calTfTo').value)}\n確定登記？`)) return;
+  try { await rpc('gift_transfer_add', { p_item:'cal', p_from: $('calTfFrom').value, p_to: $('calTfTo').value, p_qty: qty,
+          p_date: ME.is_admin ? ($('calTfDate').value || todayKey()) : null, p_note: $('calTfNote').value });
+    toast('已登記月曆調撥'); $('calTfQty').value=''; $('calTfNote').value=''; loadCal(); }
+  catch(e){ toast(e.message, true); }
+};
+const cgBooks = () => { const n = parseInt($('cgQty').value.replace(/\D/g,''),10) || 0;
+  const box = document.querySelector('input[name="cgUnit"]:checked').value === 'box'; return { n, box, books: box ? n*CAL_BOX : n }; };
+const cgHint = () => { const q = cgBooks(); $('cgQtyHint').textContent = q.n ? (q.box ? `= ${money(q.books)} 本` : '') : ''; };
+$('cgQty').oninput = cgHint; document.querySelectorAll('input[name="cgUnit"]').forEach(x => x.onchange = cgHint);
+$('cgBtn').onclick = async () => {
+  const q = cgBooks(); if (!q.n) { toast('請輸入數量', true); return; }
+  if (!$('cgTo').value.trim()) { toast('請填送給什麼單位或誰', true); return; }
+  if (!confirm(`${rocDate($('cgDate').value||todayKey())}\n${q.box?`${q.n} 箱（${q.books} 本）`:`${q.books} 本`} → ${$('cgTo').value.trim()}\n送件人：${$('cgBy').value.trim()||'（未填）'}\n確定登記？`)) return;
+  try { await rpc('gift_cal_gift_add', { p_date: $('cgDate').value || todayKey(), p_qty: q.books, p_boxes: q.box ? q.n : null,
+          p_recipient: $('cgTo').value, p_deliverer: $('cgBy').value, p_note: $('cgNote').value });
+    toast('已登記送出'); ['cgQty','cgTo','cgNote'].forEach(id => $(id).value=''); cgHint(); loadCal(); }
+  catch(e){ toast(e.message, true); }
+};
+$('cgCsv').onclick = () => { const G = (CAL && CAL.gifts) || [];
+  csvDownload(`公關室月曆送出_${todayKey()}.csv`, [['日期','箱數','本數','送給','誰去送','備註'],
+    ...G.map(g => [rocDate(g.give_date), g.boxes||'', g.qty, g.recipient, g.deliverer||'', g.note||''])]); };
+$('calCsv').onclick = () => { if (!CAL) return; const rows = calRows(), priv = calPriv();
+  const days = [...new Set((CAL.reports||[]).map(r => r.report_date))].sort();
+  const get = (c,d) => (CAL.reports||[]).find(r => r.branch_code===c && r.report_date===d);
+  csvDownload(`月曆統計_${todayKey()}.csv`, [['分社代號','分社','原始','調入','撥出', ...(priv?['公關送出']:[]),'最新回報剩餘','回報日','已發出', ...days.map(d=>rocDate(d)+'剩餘')],
+    ...rows.map(r => [r.code, brName(r.code).slice(5), r.orig, r.tin, r.tout, ...(priv?[r.pr]:[]), r.last?r.last.remaining:'', r.last?rocDate(r.last.report_date):'', r.issued??'',
+      ...days.map(d => { const x = get(r.code,d); return x ? x.remaining : ''; })])]); };
 
 $('clBranch').innerHTML = `<option value="">全部分社</option>` + BRANCHES.map(([c,n]) => `<option value="${c}">${c} ${n}</option>`).join('');
 ['clFilter','clBranch','clAmt'].forEach(id => $(id).oninput = renderClaims);
