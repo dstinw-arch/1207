@@ -245,7 +245,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
   <div class="login card">
     <div class="logo">福</div>
     <h1>福利品銷帳系統</h1>
-    <p class="sub muted">115 年度・v20</p>
+    <p class="sub muted">115 年度・v21</p>
     <div class="field"><span>單位</span>
       <select id="lgBranch"></select>
     </div>
@@ -484,9 +484,15 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
       </div>
       <div class="card">
         <h2>退件清單</h2>
+        <div class="alert soft" id="rtRosterBox" style="margin-top:0">
+          <b>重寄通知單要印姓名地址：</b>先選名冊 Excel（只在這台電腦讀取，不會上傳）
+          <label class="btn btn-soft" style="font-size:16px;padding:6px 14px;margin-left:8px;cursor:pointer">選擇名冊<input type="file" id="rtRoster" accept=".xlsx,.xls" style="display:none"></label>
+          <span id="rtRosterInfo" class="muted" style="margin-left:6px"></span>
+        </div>
         <div class="toolbar">
           <select id="rtShow"><option value="todo">未重寄</option><option value="pend">待重印</option><option value="printed">已重印（待寄）</option><option value="sent">已重寄</option><option value="all">全部</option></select>
           <input type="text" id="rtFind" placeholder="找社籍號碼" style="width:150px">
+          <button class="btn btn-main" id="rtPrintAll">列印清單上全部（重寄）</button>
           <button class="btn btn-soft" id="rtCsv">下載 CSV</button>
           <span class="muted" id="rtCount"></span>
         </div>
@@ -494,7 +500,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
       </div>
     </div>
   </div>
-  <footer>福利品銷帳系統・v20</footer>
+  <footer>福利品銷帳系統・v21</footer>
 </section>
 
 <div id="printArea"></div>
@@ -504,7 +510,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
 <script>
 const SUPABASE_URL = 'https://euzcnkxxqwvkzutopwau.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_iW5bLz3gFFVvCP6MLTRIww_YZTOkNGb';
-const APP_VER = '20';
+const APP_VER = '21';
 /* 登入一天有效：關掉瀏覽器再開不用重登；過了午夜（隔天）自動登出。
    用福利品自己的儲存名稱，不會跟敬老金系統的登入混在一起。 */
 const memStore = (() => { const m = {}; return { getItem:k => (k in m ? m[k] : null), setItem:(k,v) => { m[k] = v; }, removeItem:k => { delete m[k]; } }; })();
@@ -675,7 +681,8 @@ function code39Svg(txt){
   for (let i = 0; i < bits.length; i++) { if (bits[i]==='1') r += `<rect x="${i}" y="0" width="1" height="40"/>`; }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 0 ${bits.length+20} 40" preserveAspectRatio="none" style="width:${(bits.length+20)*0.27}mm" fill="#000">${r}</svg>`;
 }
-function noticeHtml(no, kind){
+function noticeHtml(no, kind, opt){
+  opt = opt || {}; const R = opt.rcv;
   return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>補發通知單 ${esc(no)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -727,6 +734,11 @@ b.k{font-weight:700;text-decoration:underline;text-underline-offset:2px}
 .stamp{display:inline-block;border:1.1mm solid #D0342C;color:#D0342C;border-radius:1.5mm;width:16mm;padding:2mm 0;
   text-align:center;font-size:26pt;font-weight:700;line-height:1.25;transform:rotate(-3deg);}
 *{font-family:inherit}
+${opt.color ? `.k{color:#D0342C!important;text-decoration:none!important}
+@media print{.head .logo{display:block!important} .head .logo-bw{display:none!important}}` : ''}
+.rcv{position:absolute;left:48mm;top:52mm;font-size:13pt;line-height:1.5;letter-spacing:.05em}
+.rcv .z{letter-spacing:.35em}.rcv .n{margin-top:1mm}
+.page{page-break-after:always}.page:last-child{page-break-after:auto}
 @media print{
   .head .logo{display:none} .head .logo-bw{display:block}   /* 黑白列印：換純黑 LOGO */
   .stamp{color:#000;border-color:#000}         /* 黑白列印：補發章轉實心黑 */
@@ -740,7 +752,7 @@ b.k{font-weight:700;text-decoration:underline;text-underline-offset:2px}
 @media print{.toolbar{display:none!important}}
 </style></head><body><div class="toolbar"><button class="back" onclick="window.close();setTimeout(function(){history.back()},300)">← 返回銷帳</button><button class="pr" onclick="window.print()">列印</button><span class="hint">沒有自動跳出列印畫面，請按「列印」</span></div><div class="page">
 <i class="fold l" style="top:99mm"></i><i class="fold r" style="top:99mm"></i><i class="fold l" style="top:198mm"></i><i class="fold r" style="top:198mm"></i>
-<div class="third t1"><div class="head"><img class="logo" src="${LOGO_C}" alt="淡水信用合作社"><img class="logo logo-bw" src="${LOGO_B}" alt="淡水信用合作社"><div class="addr">地址　251018 新北市淡水區中正路 67 號</div></div></div>
+<div class="third t1"><div class="head"><img class="logo" src="${LOGO_C}" alt="淡水信用合作社"><img class="logo logo-bw" src="${LOGO_B}" alt="淡水信用合作社"><div class="addr">地址　251018 新北市淡水區中正路 67 號</div></div>${R ? `<div class="rcv"><div class="z">${esc(R.zip)}</div><div>${esc(R.l1)}</div><div>${esc(R.l2)}</div><div class="n">${esc(R.name)}　鈞啟</div></div>` : ''}</div>
 <div class="third t2">
 <div class="sub">新北市淡水信用合作社　　　　　通知</div>
 <div class="body">
@@ -760,12 +772,12 @@ b.k{font-weight:700;text-decoration:underline;text-underline-offset:2px}
 <div class="coupon"><b>115</b>年度　社員福利品換領券</div>
 <div class="cpn">
   <div class="items">（一）農民曆（１份）<br>（二）洗衣精（１份）${kind==='A' ? '<br><span class="oil">（三）葵花油（１份）</span>' : ''}</div>
-  <div class="idbox">社籍號碼：<span>${esc(no)}</span><br>社員姓名：<span></span>
+  <div class="idbox">社籍號碼：<span>${esc(no)}</span><br>社員姓名：<span>${R ? esc(R.name) : ''}</span>
     <div class="bc">${code39Svg(no)}<div>${esc(no)}</div></div></div>
 </div>
 <div class="lower">
 <div class="st">茲領取上述福利品，如有冒名或重覆領取者，願自負法律責任。此致</div>
-<div class="zhi"><div class="left">新北市淡水信用合作社　　存照<span class="stamp">補<br>印</span></div>
+<div class="zhi"><div class="left">新北市淡水信用合作社　　存照${opt.noStamp ? '' : '<span class="stamp">補<br>印</span>'}</div>
 <div class="sig"><span>社員簽章：<span class="box"></span></span><span>核對本人：</span></div></div>
 </div>
 </div>
@@ -786,6 +798,16 @@ function printNotice(no, kind, preWin){
   const go = () => { w.focus(); w.print(); };
   const imgs = [...w.document.images].map(i => i.complete ? null : new Promise(r => { i.onload = i.onerror = r; })).filter(Boolean);
   Promise.all([...imgs, w.document.fonts ? w.document.fonts.ready : null]).then(() => setTimeout(go, 300));
+}
+
+function printNoticeMulti(items){ // items: [{no,kind,opt}]
+  const w = openPrintWin(); if (!w) return;
+  const docs = items.map(x => noticeHtml(x.no, x.kind, x.opt));
+  const first = docs[0], a = first.indexOf('<div class="page">'), e = first.lastIndexOf('</body>');
+  const pages = docs.map(d => d.slice(d.indexOf('<div class="page">'), d.lastIndexOf('</body>')));
+  w.document.open(); w.document.write(first.slice(0,a) + pages.join('') + first.slice(e)); w.document.close();
+  const imgs = [...w.document.images].map(i => i.complete ? null : new Promise(r => { i.onload = i.onerror = r; })).filter(Boolean);
+  Promise.all([...imgs, w.document.fonts ? w.document.fonts.ready : null]).then(() => setTimeout(() => { w.focus(); w.print(); }, 300));
 }
 
 /* ---------- 查詢 / 銷帳 ---------- */
@@ -1621,7 +1643,7 @@ function renderReturns(){
         ${x.status_date?`<span class="muted" style="font-size:14px">${rocShort(x.status_date)}</span>`:''}</td>
       <td>${esc(x.staff_name||'')}</td><td>${esc(x.note||'')}</td>
       <td>${x.claimed?`<span class="tag done">已領</span> <span class="muted" style="font-size:14px">${esc(x.claim_branch)}</span>`:''}</td>
-      <td style="white-space:nowrap"><button class="btn btn-main" style="font-size:15px;padding:4px 10px" data-rtprint="${esc(x.member_no)}" data-kind="${x.kind}">列印通知單</button>
+      <td style="white-space:nowrap"><button class="btn btn-main" style="font-size:15px;padding:4px 10px" data-rtprint="${esc(x.member_no)}" data-kind="${x.kind}">列印重寄</button>
         <button class="btn btn-soft" style="font-size:15px;padding:4px 10px" data-rtedit="${x.id}">修改</button>
         <button class="btn btn-soft" style="font-size:15px;padding:4px 10px" data-rtdel="${x.id}">刪除</button></td></tr>`).join('')
      : `<tr><td colspan="9" class="muted">沒有資料</td></tr>`) + `</tbody>`;
@@ -1629,7 +1651,7 @@ function renderReturns(){
   T.querySelectorAll('[data-rtst]').forEach(s => s.onchange = async () => {
     try { await rpc('gift_return_status', { p_id:+s.dataset.rtst, p_status:s.value }); toast('已更新狀態'); loadReturns(); } catch(e){ toast(e.message,true); }
   });
-  T.querySelectorAll('[data-rtprint]').forEach(b => b.onclick = () => printNotice(b.dataset.rtprint, b.dataset.kind));
+  T.querySelectorAll('[data-rtprint]').forEach(b => b.onclick = () => printResend([RT.find(x => x.member_no === b.dataset.rtprint)]));
   T.querySelectorAll('[data-rtdel]').forEach(b => b.onclick = async () => {
     if (!confirm('確定刪除這筆退件登記？')) return;
     try { await rpc('gift_return_delete', { p_id:+b.dataset.rtdel }); toast('已刪除'); loadReturns(); } catch(e){ toast(e.message,true); }
@@ -1669,6 +1691,55 @@ $('rtBtn').onclick = async () => {
     if (r.ok) { $('rtNos').value=''; $('rtNote').value=''; $('rtReasons').querySelectorAll('input').forEach(i=>i.checked=false); }
     loadReturns();
   } catch(e){ toast(e.message, true); } finally { btn.disabled = false; }
+};
+/* 名冊（只在本機記憶體） */
+let ROSTER = null, RT_ZIP = '';
+function loadScript(src){ return new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); }
+$('rtRoster').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    if (!window.XLSX) await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+    const wb = XLSX.read(await f.arrayBuffer(), { type:'array' });
+    const m = new Map();
+    wb.SheetNames.forEach(sn => XLSX.utils.sheet_to_json(wb.Sheets[sn], { raw:false, defval:'' }).forEach(r => {
+      const no = String(r['社員編號'] || r['社籍號碼'] || '').trim(); if (!no || !r['地址']) return;
+      if (!m.has(pad6(no))) m.set(pad6(no), { name:String(r['姓名']||'').trim(), zip:String(r['郵遞區號']||'').trim(), addr:String(r['地址']||'').trim() });
+    }));
+    ROSTER = m;
+    $('rtRosterInfo').textContent = `已讀取 ${f.name}（${m.size.toLocaleString()} 人）`;
+    toast('名冊已讀取');
+  } catch(err){ toast('名冊讀取失敗：' + err.message, true); }
+  e.target.value = '';
+};
+const FW = s => String(s).replace(/[0-9]/g, d => String.fromCharCode(d.charCodeAt(0) + 0xFEE0)).replace(/-/g,'－');
+function splitAddr(a){
+  a = FW(a); const m = a.match(/^(.*?[區鄉鎮](?:[^路街道段]*?[里村][^路街道段]*?鄰)?)(.*)$/);
+  return m ? [m[1], m[2]] : [a, ''];
+}
+async function printResend(list){
+  list = list.filter(Boolean);
+  if (!list.length) { toast('清單是空的', true); return; }
+  if (!ROSTER) { toast('請先按「選擇名冊」讀取名冊 Excel', true); $('rtRosterBox').scrollIntoView({behavior:'smooth'}); return; }
+  const miss = list.filter(x => !ROSTER.get(x.member_no));
+  if (miss.length) { toast('名冊裡找不到：' + miss.map(x=>x.member_no).join('、'), true); return; }
+  const need = list.some(x => (ROSTER.get(x.member_no).zip.replace(/\D/g,'')).length !== 6);
+  if (need) {
+    const z = prompt('名冊的郵遞區號不是 6 碼，要印哪個郵遞區號？（例：251004）', RT_ZIP);
+    if (z === null) return;
+    RT_ZIP = z.replace(/\D/g,'');
+  }
+  printNoticeMulti(list.map(x => {
+    const r = ROSTER.get(x.member_no), z0 = r.zip.replace(/\D/g,''), [l1, l2] = splitAddr(r.addr);
+    return { no:x.member_no, kind:x.kind, opt:{ color:true, noStamp:true, rcv:{ zip:FW(z0.length===6 ? z0 : RT_ZIP), l1, l2, name:r.name } } };
+  }));
+}
+$('rtPrintAll').onclick = () => {
+  const f = $('rtShow').value, q = $('rtFind').value.trim();
+  let list = RT.filter(x => f==='all' ? true : f==='todo' ? x.status!=='sent' : x.status===f);
+  if (q) list = list.filter(x => x.member_no.includes(q));
+  list = list.filter(x => !x.claimed);
+  if (!confirm(`要列印 ${list.length} 張重寄通知單（已領取的不印）？`)) return;
+  printResend(list);
 };
 $('rtShow').onchange = renderReturns; $('rtFind').oninput = renderReturns;
 $('rtCsv').onclick = () => csvDownload(`福利品退件清單_${todayKey()}.csv`, [['退件日','社籍號碼','組別','退件原因','狀態','狀態日期','登記人','備註','已領取','領取分社'],
