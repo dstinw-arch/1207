@@ -241,7 +241,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
   <div class="login card">
     <div class="logo">福</div>
     <h1>福利品銷帳系統</h1>
-    <p class="sub muted">115 年度・v18</p>
+    <p class="sub muted">115 年度・v19</p>
     <div class="field"><span>單位</span>
       <select id="lgBranch"></select>
     </div>
@@ -465,7 +465,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
       </div>
     </div>
   </div>
-  <footer>福利品銷帳系統・v18</footer>
+  <footer>福利品銷帳系統・v19</footer>
 </section>
 
 <div id="printArea"></div>
@@ -475,7 +475,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
 <script>
 const SUPABASE_URL = 'https://euzcnkxxqwvkzutopwau.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_iW5bLz3gFFVvCP6MLTRIww_YZTOkNGb';
-const APP_VER = '18';
+const APP_VER = '19';
 /* 登入一天有效：關掉瀏覽器再開不用重登；過了午夜（隔天）自動登出。
    用福利品自己的儲存名稱，不會跟敬老金系統的登入混在一起。 */
 const memStore = (() => { const m = {}; return { getItem:k => (k in m ? m[k] : null), setItem:(k,v) => { m[k] = v; }, removeItem:k => { delete m[k]; } }; })();
@@ -488,7 +488,7 @@ const twToday = () => new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Taipei' 
 const loginDay = { get(){ try { return authStore.getItem('gift-login-day'); } catch(e){ return null; } },
                    set(){ try { authStore.setItem('gift-login-day', twToday()); } catch(e){} } };
 async function dayExpired(){
-  await sb.auth.signOut(); $('qResult').innerHTML = ''; showLogin();
+  await sb.auth.signOut({ scope: 'local' }); $('qResult').innerHTML = ''; showLogin();
   $('lgErr').textContent = '已經是新的一天，請重新登入';
 }
 setInterval(() => { if (ME && loginDay.get() !== twToday()) dayExpired(); }, 60000);
@@ -536,8 +536,20 @@ function toast(msg, bad){
 }
 async function rpc(name, args={}){
   const { data, error } = await sb.rpc(name, args);
-  if (error) throw new Error(error.message);
+  if (error) {
+    // 登入失效（被登出、token 過期）→ 直接回登入頁，不要跳一串英文錯誤
+    const m = (error.message || '') + ' ' + (error.code || '');
+    if (/permission denied for function|JWT|jwt|PGRST301|401/.test(m)) { sessionLost(); throw new Error('登入已失效，請重新登入'); }
+    throw new Error(error.message);
+  }
   return data;
+}
+let lostShown = false;
+async function sessionLost(){
+  if (lostShown) return; lostShown = true;
+  try { await sb.auth.signOut({ scope: 'local' }); } catch(e){}
+  ME = null; showLogin(); $('lgErr').textContent = '登入已失效，請重新登入';
+  setTimeout(() => { lostShown = false; }, 3000);
 }
 function csvDownload(name, rows){
   const body = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g,'""')}"`).join(',')).join('\r\n');
@@ -571,7 +583,7 @@ async function doLogin(){
 }
 async function enter(){
   try { ME = await rpc('gift_whoami'); }
-  catch(e){ await sb.auth.signOut(); showLogin(); return; }
+  catch(e){ await sb.auth.signOut({ scope: 'local' }); showLogin(); return; }
   $('loginView').classList.add('hidden');
   $('mainView').classList.remove('hidden');
   $('whoBadge').textContent = ME.is_admin ? '管理員' : ME.is_pr ? '公關室' : `${ME.branch_code} ${ME.branch_name}`;
@@ -590,7 +602,7 @@ function showLogin(){
   ME = null; clearInterval(refreshTimer);
   $('mainView').classList.add('hidden'); $('loginView').classList.remove('hidden');
 }
-$('logoutBtn').onclick = async () => { await sb.auth.signOut(); $('qResult').innerHTML=''; showLogin(); };
+$('logoutBtn').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); $('qResult').innerHTML=''; showLogin(); };
 
 function showTab(k){
   ['lookup','day','overview','recon','stock','cal','claims','reprint','acct'].forEach(t => $('tab-'+t).classList.toggle('hidden', t!==k));
