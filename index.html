@@ -95,6 +95,10 @@ label.chk input{width:24px;height:24px;accent-color:var(--clay)}
 .tag{display:inline-block;border-radius:999px;padding:2px 12px;font-size:15px;font-weight:700}
 .tag.pend{background:var(--peach);color:#7A3418}
 .tag.done{background:var(--mist);color:var(--deep)}
+.tag.mid{background:#FFE9A8;color:#5A4300}
+.rchk{display:flex;flex-wrap:wrap;gap:8px}
+.rchk label{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#FFF3EE;cursor:pointer;font-size:16px}
+.rchk input{width:18px;height:18px;accent-color:var(--clay)}
 .row2{display:grid;grid-template-columns:1fr 2fr auto;gap:10px;align-items:end}
 details.rpform{margin-top:14px}
 details.rpform summary{cursor:pointer;font-weight:700;color:var(--clay);font-size:19px}
@@ -241,7 +245,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
   <div class="login card">
     <div class="logo">福</div>
     <h1>福利品銷帳系統</h1>
-    <p class="sub muted">115 年度・v19</p>
+    <p class="sub muted">115 年度・v20</p>
     <div class="field"><span>單位</span>
       <select id="lgBranch"></select>
     </div>
@@ -464,8 +468,33 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
         <div class="tablebox"><table id="rpTable"></table></div>
       </div>
     </div>
+    <!-- 退件重印（管理員） -->
+    <div id="tab-ret" class="hidden">
+      <div class="card">
+        <h2>登記退件</h2>
+        <div class="tform">
+          <label class="field"><span>退件日期</span><input type="date" id="rtDate"></label>
+          <label class="field"><span>重印／重寄狀態</span><select id="rtStatus"><option value="pend">待重印</option><option value="printed">已重印</option><option value="sent">已重寄</option></select></label>
+          <label class="field"><span>登記人</span><input type="text" id="rtStaff" style="width:120px"></label>
+        </div>
+        <label class="field"><span>社籍號碼（可一次貼多筆，用空白、逗號或換行隔開）</span><textarea id="rtNos" rows="3" style="width:100%;font-size:18px;padding:10px;border-radius:12px;border:2px solid var(--line)"></textarea></label>
+        <div class="field"><span>退件原因</span><div class="rchk" id="rtReasons"></div></div>
+        <label class="field"><span>備註</span><input type="text" id="rtNote"></label>
+        <button class="btn btn-clay" id="rtBtn">登記退件</button>
+      </div>
+      <div class="card">
+        <h2>退件清單</h2>
+        <div class="toolbar">
+          <select id="rtShow"><option value="todo">未重寄</option><option value="pend">待重印</option><option value="printed">已重印（待寄）</option><option value="sent">已重寄</option><option value="all">全部</option></select>
+          <input type="text" id="rtFind" placeholder="找社籍號碼" style="width:150px">
+          <button class="btn btn-soft" id="rtCsv">下載 CSV</button>
+          <span class="muted" id="rtCount"></span>
+        </div>
+        <div class="tablebox"><table id="rtTable"></table></div>
+      </div>
+    </div>
   </div>
-  <footer>福利品銷帳系統・v19</footer>
+  <footer>福利品銷帳系統・v20</footer>
 </section>
 
 <div id="printArea"></div>
@@ -475,7 +504,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
 <script>
 const SUPABASE_URL = 'https://euzcnkxxqwvkzutopwau.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_iW5bLz3gFFVvCP6MLTRIww_YZTOkNGb';
-const APP_VER = '19';
+const APP_VER = '20';
 /* 登入一天有效：關掉瀏覽器再開不用重登；過了午夜（隔天）自動登出。
    用福利品自己的儲存名稱，不會跟敬老金系統的登入混在一起。 */
 const memStore = (() => { const m = {}; return { getItem:k => (k in m ? m[k] : null), setItem:(k,v) => { m[k] = v; }, removeItem:k => { delete m[k]; } }; })();
@@ -588,7 +617,7 @@ async function enter(){
   $('mainView').classList.remove('hidden');
   $('whoBadge').textContent = ME.is_admin ? '管理員' : ME.is_pr ? '公關室' : `${ME.branch_code} ${ME.branch_name}`;
   const tabs = ME.is_admin
-    ? [['overview','發放總覽'],['recon','每日對帳'],['stock','庫存調撥'],['cal','月曆'],['claims','銷帳明細'],['reprint','補發／地址'],['lookup','查詢'],['acct','帳號管理']]
+    ? [['overview','發放總覽'],['recon','每日對帳'],['stock','庫存調撥'],['cal','月曆'],['claims','銷帳明細'],['reprint','補發／地址'],['ret','退件重印'],['lookup','查詢'],['acct','帳號管理']]
     : ME.is_pr
     ? [['overview','發放總覽'],['stock','庫存'],['cal','月曆']]
     : [['lookup','查詢銷帳'],['day','本社日報'],['stock','庫存調撥'],['cal','月曆回報'],['reprint','補發／地址']];
@@ -605,7 +634,7 @@ function showLogin(){
 $('logoutBtn').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); $('qResult').innerHTML=''; showLogin(); };
 
 function showTab(k){
-  ['lookup','day','overview','recon','stock','cal','claims','reprint','acct'].forEach(t => $('tab-'+t).classList.toggle('hidden', t!==k));
+  ['lookup','day','overview','recon','stock','cal','claims','reprint','ret','acct'].forEach(t => $('tab-'+t).classList.toggle('hidden', t!==k));
   $('tabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab===k));
   if (k==='lookup') { updateBackfillBanner(); setTimeout(()=>$('qNo').focus(), 50); }
   if (k==='day') { loadDay(); loadSummary(); }
@@ -613,6 +642,7 @@ function showTab(k){
   if (k==='stock') loadStock();
   if (k==='cal') loadCal();
   if (k==='reprint') loadReprints();
+  if (k==='ret') loadReturns();
   if (k==='acct') loadAccounts();
 }
 
@@ -812,6 +842,8 @@ function renderResult(){
   notes.forEach(n => { h += `<div class="alert note">${esc(n.note)}
     <div class="muted" style="font-weight:500;margin-top:6px;font-size:15px">${esc(n.branch_name)}・${tw(n.created_at)}
     <button class="btn btn-soft" style="font-size:15px;padding:4px 12px;margin-left:8px" data-noteok="${n.id}">已處理，移除註記</button></div></div>`; });
+  if (r.returned) { const rt=r.returned;
+    h += `<div class="alert note">📮 此社員的通知單已退件，管理部${rt.status==='sent'?`已於 ${rocShort(rt.status_date)} 重寄`:'會重寄'}。<br>客戶急的話，直接幫客戶補印通知單就好。</div>`; }
   if (pend.length) h += `<div class="alert">⚠ 此社員曾補發通知單，請提醒至櫃檯更新收件地址（${pend.length} 筆未更新）</div>`;
   h += `<div class="mbox ${r.claimed?'done':'free'}">
       <div class="mno">社籍號碼<b>${esc(r.member_no)}</b></div>
@@ -1561,6 +1593,86 @@ function renderReprints(){
 }
 $('rpCsv').onclick = () => csvDownload(`福利品補發名單_${todayKey()}.csv`, [['補發時間','社籍號碼','補發分社','補發經辦名字','備註','地址已更新','更新時間','更新分社','更新經辦'],
   ...RP.map(x=>[tw(x.created_at),x.member_no,x.branch_name,x.staff_name,x.note||'',x.addr_updated?'是':'否',x.addr_updated_at?tw(x.addr_updated_at):'',x.addr_updated_branch||'',x.addr_updated_staff||''])]);
+
+/* ---------- 退件重印（管理員） ---------- */
+const RT_REASONS = ['地址錯誤（四改三）','查無此人','遷移不明','地址欠詳','拒收','招領逾期','其他'];
+const RT_ST = { pend:['待重印','pend'], printed:['已重印','mid'], sent:['已重寄','done'] };
+let RT = [];
+function rocShort(d){ if(!d) return ''; const [y,m,dd]=String(d).split('-'); return `${y-1911}/${+m}/${+dd}`; }
+function setupReturns(){
+  $('rtReasons').innerHTML = RT_REASONS.map(x=>`<label><input type="checkbox" value="${x}"><span>${x}</span></label>`).join('');
+  $('rtDate').value = todayKey();
+}
+async function loadReturns(){
+  if (!$('rtReasons').innerHTML) setupReturns();
+  try { RT = await rpc('gift_return_list'); } catch(e){ toast(e.message, true); return; }
+  renderReturns();
+}
+function renderReturns(){
+  const f = $('rtShow').value, q = $('rtFind').value.trim();
+  let list = RT.filter(x => f==='all' ? true : f==='todo' ? x.status!=='sent' : x.status===f);
+  if (q) list = list.filter(x => x.member_no.includes(q));
+  $('rtCount').textContent = `共 ${list.length} 筆`;
+  $('rtTable').innerHTML = `<thead><tr><th>退件日</th><th>社籍號碼</th><th>組別</th><th>退件原因</th><th>狀態</th><th>登記人</th><th>備註</th><th>領取</th><th></th></tr></thead><tbody>`
+   + (list.length ? list.map(x => `<tr data-id="${x.id}">
+      <td>${rocShort(x.return_date)}</td><td><b>${esc(x.member_no)}</b></td><td>${KIND[x.kind].name}</td>
+      <td>${esc((x.reasons||[]).join('、'))}</td>
+      <td style="white-space:nowrap"><select data-rtst="${x.id}" style="font-size:15px;padding:4px 6px">${Object.entries(RT_ST).map(([k,v])=>`<option value="${k}" ${k===x.status?'selected':''}>${v[0]}</option>`).join('')}</select>
+        ${x.status_date?`<span class="muted" style="font-size:14px">${rocShort(x.status_date)}</span>`:''}</td>
+      <td>${esc(x.staff_name||'')}</td><td>${esc(x.note||'')}</td>
+      <td>${x.claimed?`<span class="tag done">已領</span> <span class="muted" style="font-size:14px">${esc(x.claim_branch)}</span>`:''}</td>
+      <td style="white-space:nowrap"><button class="btn btn-main" style="font-size:15px;padding:4px 10px" data-rtprint="${esc(x.member_no)}" data-kind="${x.kind}">列印通知單</button>
+        <button class="btn btn-soft" style="font-size:15px;padding:4px 10px" data-rtedit="${x.id}">修改</button>
+        <button class="btn btn-soft" style="font-size:15px;padding:4px 10px" data-rtdel="${x.id}">刪除</button></td></tr>`).join('')
+     : `<tr><td colspan="9" class="muted">沒有資料</td></tr>`) + `</tbody>`;
+  const T = $('rtTable');
+  T.querySelectorAll('[data-rtst]').forEach(s => s.onchange = async () => {
+    try { await rpc('gift_return_status', { p_id:+s.dataset.rtst, p_status:s.value }); toast('已更新狀態'); loadReturns(); } catch(e){ toast(e.message,true); }
+  });
+  T.querySelectorAll('[data-rtprint]').forEach(b => b.onclick = () => printNotice(b.dataset.rtprint, b.dataset.kind));
+  T.querySelectorAll('[data-rtdel]').forEach(b => b.onclick = async () => {
+    if (!confirm('確定刪除這筆退件登記？')) return;
+    try { await rpc('gift_return_delete', { p_id:+b.dataset.rtdel }); toast('已刪除'); loadReturns(); } catch(e){ toast(e.message,true); }
+  });
+  T.querySelectorAll('[data-rtedit]').forEach(b => b.onclick = () => editReturn(RT.find(x=>x.id===+b.dataset.rtedit)));
+}
+function editReturn(x){
+  const tr = $('rtTable').querySelector(`tr[data-id="${x.id}"]`);
+  tr.innerHTML = `<td colspan="9"><div class="tform">
+      <label class="field"><span>退件日期</span><input type="date" id="reDate" value="${x.return_date}"></label>
+      <label class="field"><span>登記人</span><input type="text" id="reStaff" value="${esc(x.staff_name||'')}" style="width:120px"></label>
+      <label class="field" style="flex:1"><span>備註</span><input type="text" id="reNote" value="${esc(x.note||'')}"></label></div>
+    <div class="rchk" id="reReasons" style="margin:10px 0">${RT_REASONS.map(r=>`<label><input type="checkbox" value="${r}" ${(x.reasons||[]).includes(r)?'checked':''}><span>${r}</span></label>`).join('')}</div>
+    <button class="btn btn-clay" id="reSave">儲存</button> <button class="btn btn-soft" id="reCancel">取消</button>
+    <span class="muted" style="margin-left:8px">${esc(x.member_no)}</span></td>`;
+  $('reCancel').onclick = renderReturns;
+  $('reSave').onclick = async () => {
+    try { await rpc('gift_return_update', { p_id:x.id, p_date:$('reDate').value||null,
+        p_reasons:[...$('reReasons').querySelectorAll('input:checked')].map(i=>i.value),
+        p_status:null, p_staff:$('reStaff').value, p_note:$('reNote').value });
+      toast('已修改'); loadReturns(); } catch(e){ toast(e.message,true); }
+  };
+}
+$('rtBtn').onclick = async () => {
+  const nos = $('rtNos').value.split(/[\s,，、]+/).map(x=>x.trim()).filter(Boolean);
+  if (!nos.length) { toast('請填社籍號碼', true); return; }
+  if (!$('rtDate').value) { toast('請填退件日期', true); return; }
+  const btn = $('rtBtn'); btn.disabled = true;
+  try {
+    const r = await rpc('gift_return_add', { p_nos:nos, p_date:$('rtDate').value,
+      p_reasons:[...$('rtReasons').querySelectorAll('input:checked')].map(i=>i.value),
+      p_status:$('rtStatus').value, p_staff:$('rtStaff').value, p_note:$('rtNote').value });
+    let msg = `已登記 ${r.ok} 筆`;
+    if (r.dup.length) msg += `；同一天已登記過：${r.dup.join('、')}`;
+    if (r.bad.length) msg += `；查無此社籍號碼：${r.bad.join('、')}`;
+    toast(msg, r.bad.length>0 || r.dup.length>0);
+    if (r.ok) { $('rtNos').value=''; $('rtNote').value=''; $('rtReasons').querySelectorAll('input').forEach(i=>i.checked=false); }
+    loadReturns();
+  } catch(e){ toast(e.message, true); } finally { btn.disabled = false; }
+};
+$('rtShow').onchange = renderReturns; $('rtFind').oninput = renderReturns;
+$('rtCsv').onclick = () => csvDownload(`福利品退件清單_${todayKey()}.csv`, [['退件日','社籍號碼','組別','退件原因','狀態','狀態日期','登記人','備註','已領取','領取分社'],
+  ...RT.map(x=>[rocShort(x.return_date),x.member_no,KIND[x.kind].name,(x.reasons||[]).join('、'),RT_ST[x.status][0],rocShort(x.status_date),x.staff_name||'',x.note||'',x.claimed?'是':'否',x.claim_branch||''])]);
 
 /* ---------- 啟動 ---------- */
 initLogin();
