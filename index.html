@@ -241,7 +241,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
   <div class="login card">
     <div class="logo">福</div>
     <h1>福利品銷帳系統</h1>
-    <p class="sub muted">115 年度・v16</p>
+    <p class="sub muted">115 年度・v18</p>
     <div class="field"><span>單位</span>
       <select id="lgBranch"></select>
     </div>
@@ -465,7 +465,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
       </div>
     </div>
   </div>
-  <footer>福利品銷帳系統・v16</footer>
+  <footer>福利品銷帳系統・v18</footer>
 </section>
 
 <div id="printArea"></div>
@@ -475,7 +475,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
 <script>
 const SUPABASE_URL = 'https://euzcnkxxqwvkzutopwau.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_iW5bLz3gFFVvCP6MLTRIww_YZTOkNGb';
-const APP_VER = '16';
+const APP_VER = '18';
 /* 登入一天有效：關掉瀏覽器再開不用重登；過了午夜（隔天）自動登出。
    用福利品自己的儲存名稱，不會跟敬老金系統的登入混在一起。 */
 const memStore = (() => { const m = {}; return { getItem:k => (k in m ? m[k] : null), setItem:(k,v) => { m[k] = v; }, removeItem:k => { delete m[k]; } }; })();
@@ -1308,12 +1308,14 @@ function setupCal(){
   $('calGiftCard').classList.toggle('hidden', !calPriv());
   if (branch) {
     $('calTfFrom').innerHTML = opt([ME.branch_code, ME.branch_name]); $('calTfFrom').disabled = true;
-    $('calTfTo').innerHTML = BRANCHES.filter(([c]) => c !== ME.branch_code).map(opt).join('');
+    $('calTfTo').innerHTML = BRANCHES.filter(([c]) => c !== ME.branch_code && c !== '0016').map(opt).join('');
     $('calTfDateWrap').classList.add('hidden');
-    $('calTfHint').textContent = '由撥出的分社登記，對方的月曆數量會自動增加。登記錯了當天可以自己取消，隔天請洽公關室。';
+    $('calTfHint').textContent = ME.branch_code === '0016'
+      ? '營業部的月曆調度，請通知公關室小吳登記。'
+      : '由撥出的分社登記，對方的月曆數量會自動增加。登記錯了當天可以自己取消，隔天請洽公關室小吳。跟營業部調度月曆，請通知公關室小吳登記。';
   }
   // 管理員：月曆調撥、公關室送出只能看
-  $('calTfForm').classList.toggle('hidden', !!ME.is_admin);
+  $('calTfForm').classList.toggle('hidden', !!ME.is_admin || (!ME.is_pr && ME.branch_code === '0016'));
   if (ME.is_pr) {
     $('calTfFrom').innerHTML = BRANCHES.map(opt).join(''); $('calTfFrom').disabled = false;
     $('calTfTo').innerHTML = BRANCHES.map(opt).join(''); $('calTfTo').selectedIndex = 1;
