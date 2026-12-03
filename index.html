@@ -245,7 +245,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
   <div class="login card">
     <div class="logo">福</div>
     <h1>福利品銷帳系統</h1>
-    <p class="sub muted">115 年度・v21</p>
+    <p class="sub muted">115 年度・v22</p>
     <div class="field"><span>單位</span>
       <select id="lgBranch"></select>
     </div>
@@ -500,7 +500,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
       </div>
     </div>
   </div>
-  <footer>福利品銷帳系統・v21</footer>
+  <footer>福利品銷帳系統・v22</footer>
 </section>
 
 <div id="printArea"></div>
@@ -510,7 +510,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
 <script>
 const SUPABASE_URL = 'https://euzcnkxxqwvkzutopwau.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_iW5bLz3gFFVvCP6MLTRIww_YZTOkNGb';
-const APP_VER = '21';
+const APP_VER = '22';
 /* 登入一天有效：關掉瀏覽器再開不用重登；過了午夜（隔天）自動登出。
    用福利品自己的儲存名稱，不會跟敬老金系統的登入混在一起。 */
 const memStore = (() => { const m = {}; return { getItem:k => (k in m ? m[k] : null), setItem:(k,v) => { m[k] = v; }, removeItem:k => { delete m[k]; } }; })();
@@ -1722,15 +1722,9 @@ async function printResend(list){
   if (!ROSTER) { toast('請先按「選擇名冊」讀取名冊 Excel', true); $('rtRosterBox').scrollIntoView({behavior:'smooth'}); return; }
   const miss = list.filter(x => !ROSTER.get(x.member_no));
   if (miss.length) { toast('名冊裡找不到：' + miss.map(x=>x.member_no).join('、'), true); return; }
-  const need = list.some(x => (ROSTER.get(x.member_no).zip.replace(/\D/g,'')).length !== 6);
-  if (need) {
-    const z = prompt('名冊的郵遞區號不是 6 碼，要印哪個郵遞區號？（例：251004）', RT_ZIP);
-    if (z === null) return;
-    RT_ZIP = z.replace(/\D/g,'');
-  }
   printNoticeMulti(list.map(x => {
     const r = ROSTER.get(x.member_no), z0 = r.zip.replace(/\D/g,''), [l1, l2] = splitAddr(r.addr);
-    return { no:x.member_no, kind:x.kind, opt:{ color:true, noStamp:true, rcv:{ zip:FW(z0.length===6 ? z0 : RT_ZIP), l1, l2, name:r.name } } };
+    return { no:x.member_no, kind:x.kind, opt:{ color:true, noStamp:true, rcv:{ zip:FW(z0.length===6 ? z0 : (z0.replace(/^0+/,'').slice(0,3))), l1, l2, name:r.name } } };
   }));
 }
 $('rtPrintAll').onclick = () => {
