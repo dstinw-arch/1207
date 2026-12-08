@@ -89,6 +89,14 @@ label.chk input{width:24px;height:24px;accent-color:var(--clay)}
 .alert{background:var(--peach);color:#6B3018;border-radius:14px;padding:14px 18px;font-weight:700;margin:12px 0}
 .alert.same{background:#FDE2DA;color:#7A1F0E;border:2px solid #C2553B;font-size:19px}
 .alert.note{background:#FFE9A8;color:#5A4300;border:2px solid #E0B43A}
+.unsent{margin:14px 0;border:4px solid #C0392B;background:#FDE3DF;border-radius:16px;padding:18px 22px;color:#7A1F16;animation:ublink .5s 4 alternate}
+@keyframes ublink{from{box-shadow:0 0 0 0 rgba(192,57,43,.0)}to{box-shadow:0 0 0 10px rgba(192,57,43,.35)}}
+.unsent .ut{font-size:30px;font-weight:900;color:#C0392B;margin-bottom:8px}
+.unsent .ub{font-size:21px;font-weight:700;line-height:1.7}
+.unsent .hl{background:#C0392B;color:#fff;padding:0 8px;border-radius:6px;margin:0 4px}
+.unsent .uchk{display:flex;align-items:center;gap:12px;margin-top:14px;background:#fff;border:3px dashed #C0392B;border-radius:12px;padding:12px 16px;font-size:21px;font-weight:800;cursor:pointer}
+.unsent .uchk input{width:28px;height:28px;accent-color:#C0392B}
+#claimBtn.locked{opacity:.4;font-size:22px}
 .alert.soft{background:#FFF3EE;font-weight:500}
 .rp{border-top:1.5px dashed var(--line);padding:12px 0;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 .rp:first-child{border-top:none}
@@ -245,7 +253,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
   <div class="login card">
     <div class="logo">福</div>
     <h1>福利品銷帳系統</h1>
-    <p class="sub muted">115 年度・v22</p>
+    <p class="sub muted">115 年度・v23</p>
     <div class="field"><span>單位</span>
       <select id="lgBranch"></select>
     </div>
@@ -500,7 +508,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
       </div>
     </div>
   </div>
-  <footer>福利品銷帳系統・v22</footer>
+  <footer>福利品銷帳系統・v23</footer>
 </section>
 
 <div id="printArea"></div>
@@ -510,7 +518,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
 <script>
 const SUPABASE_URL = 'https://euzcnkxxqwvkzutopwau.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_iW5bLz3gFFVvCP6MLTRIww_YZTOkNGb';
-const APP_VER = '22';
+const APP_VER = '23';
 /* 登入一天有效：關掉瀏覽器再開不用重登；過了午夜（隔天）自動登出。
    用福利品自己的儲存名稱，不會跟敬老金系統的登入混在一起。 */
 const memStore = (() => { const m = {}; return { getItem:k => (k in m ? m[k] : null), setItem:(k,v) => { m[k] = v; }, removeItem:k => { delete m[k]; } }; })();
@@ -875,6 +883,12 @@ function renderResult(){
         ? `已領取<br><span style="font-size:18px;font-weight:500">${esc(r.claim.branch_name)}・${tw(r.claim.claimed_at)}${r.claim.by_proxy?'・代領':''}</span>`
         : '尚未領取'}</div></div>`;
 
+  if (r.unsent && !r.claimed) {
+    h += `<div class="unsent">
+      <div class="ut">⚠️ 請先補印通知單，再銷帳</div>
+      <div class="ub">① 跟社員確認<span class="hl">通訊地址</span>是否正確，有變更請協助辦理社籍資料變更<br>② 按下方「登記補發通知單」印給社員</div>
+      ${ME.is_admin ? '' : '<label class="uchk"><input type="checkbox" id="unsentChk">我已跟社員確認地址，並補印通知單</label>'}</div>`;
+  }
   if (!r.claimed && !ME.is_admin) {
     h += `<div class="actions">
       <div class="radio">
@@ -918,6 +932,8 @@ function renderResult(){
 
   const cb = $('claimBtn');
   if (cb) cb.onclick = doClaim;
+  if ($('unsentChk')) $('unsentChk').onchange = () => { unsentBtn(); if ($('unsentChk').checked && !IS_TOUCH) $('qNo').focus(); };
+  unsentBtn();
   if ($('undoBtn')) $('undoBtn').onclick = doUndo;
   if ($('rpBtn')) $('rpBtn').onclick = doReprint;
   if ($('noteBtn')) $('noteBtn').onclick = async () => {
@@ -963,8 +979,23 @@ function bindReprintEdit(root, list, after){
     catch(e){ toast(e.message, true); }
   });
 }
+function unsentOk(){
+  if (!(CUR && CUR.unsent)) return true;
+  if ($('unsentChk') && $('unsentChk').checked) return true;
+  toast('請先跟社員確認地址、補印通知單，勾選紅框裡的確認後才能銷帳', true);
+  $('unsentChk') && $('unsentChk').closest('.uchk').scrollIntoView({behavior:'smooth', block:'center'});
+  return false;
+}
+function unsentBtn(){
+  const b = $('claimBtn'); if (!b || !(CUR && CUR.unsent)) return;
+  if (!b.dataset.txt) b.dataset.txt = b.textContent;
+  const ok = $('unsentChk') && $('unsentChk').checked;
+  b.classList.toggle('locked', !ok);
+  b.textContent = ok ? b.dataset.txt : '請先勾選上方「已確認地址、補印通知單」才能銷帳';
+}
 async function doClaim(){
   if (CLAIMING) return;
+  if (!unsentOk()) return;
   if (CUR && (CUR.notes||[]).length && !confirm('此號碼有「待確認註記」，請確認已核對身分證、確定是本人號碼後再銷帳。\n\n確定要銷帳？')) return;
   const r = CUR, btn = $('claimBtn'); btn.disabled = true; CLAIMING = true;
   try { await doClaimInner(r, btn); } finally { CLAIMING = false; }
