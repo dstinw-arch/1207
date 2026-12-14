@@ -253,7 +253,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
   <div class="login card">
     <div class="logo">福</div>
     <h1>福利品銷帳系統</h1>
-    <p class="sub muted">115 年度・v23</p>
+    <p class="sub muted">115 年度・v24</p>
     <div class="field"><span>單位</span>
       <select id="lgBranch"></select>
     </div>
@@ -348,6 +348,20 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
       <div class="card">
         <h2>全部分社庫存 <span class="muted" style="font-size:15px;font-weight:400" id="stockTime"></span></h2>
         <div class="tablebox"><table id="stockAll"></table></div>
+      </div>
+      <div class="card" id="adjCard">
+        <h2>庫存調整（換品項、破損、盤點差異）</h2>
+        <div class="muted" style="margin:-4px 0 10px">實際庫存比系統<b>多</b>就填正數、<b>少</b>就填負數。例：社員葵花油換洗衣精 → 洗衣精 −1、葵花油 +1。</div>
+        <div class="tform">
+          <label class="field"><span>分社</span><select id="adjBr"></select></label>
+          <label class="field"><span>日期</span><input type="date" id="adjDate"></label>
+          <label class="field"><span>洗衣精</span><input type="text" id="adjDet" style="width:80px" placeholder="0"></label>
+          <label class="field"><span>葵花油</span><input type="text" id="adjOil" style="width:80px" placeholder="0"></label>
+          <button class="btn btn-soft" id="adjSwap" type="button">葵花油換洗衣精</button>
+        </div>
+        <label class="field" style="margin-top:10px"><span>原因</span><input type="text" id="adjReason" placeholder="例：社員 000000 葵花油換洗衣精"></label>
+        <button class="btn btn-clay" id="adjBtn" style="margin-top:10px">登記調整</button>
+        <div class="tablebox" style="margin-top:14px;max-height:none"><table id="adjTable"></table></div>
       </div>
       <div class="card" id="stockOrigCard">
         <h2>原始庫存（到貨數量）</h2>
@@ -508,7 +522,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
       </div>
     </div>
   </div>
-  <footer>福利品銷帳系統・v23</footer>
+  <footer>福利品銷帳系統・v24</footer>
 </section>
 
 <div id="printArea"></div>
@@ -518,7 +532,7 @@ footer{text-align:center;color:var(--ink2);font-size:15px;padding:30px 0}
 <script>
 const SUPABASE_URL = 'https://euzcnkxxqwvkzutopwau.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_iW5bLz3gFFVvCP6MLTRIww_YZTOkNGb';
-const APP_VER = '23';
+const APP_VER = '24';
 /* 登入一天有效：關掉瀏覽器再開不用重登；過了午夜（隔天）自動登出。
    用福利品自己的儲存名稱，不會跟敬老金系統的登入混在一起。 */
 const memStore = (() => { const m = {}; return { getItem:k => (k in m ? m[k] : null), setItem:(k,v) => { m[k] = v; }, removeItem:k => { delete m[k]; } }; })();
@@ -1225,10 +1239,12 @@ async function loadAdmin(){
     const claims = [];   // 只有彙總數字，展開成筆數供統計用（沒有社籍號碼）
     d.agg.forEach(a => { for (let i = 0; i < a.n; i++) claims.push({ biz_date:a.biz_date, branch_code:a.branch_code, kind:a.kind }); });
     ADMIN_DATA = { totals:d.totals, claims, stock:d.stock, transfers:d.transfers, alerts:[] };
+    try { ADMIN_DATA.adjs = (await rpc('gift_stock_overview')).adjs || []; } catch(e){ ADMIN_DATA.adjs = []; }
     $('ovTime').textContent = `更新於 ${tw(Date.now())}・每分鐘自動更新`;
     renderOverview(); return;
   }
   try { ADMIN_DATA = await rpc('gift_admin_all'); } catch(e){ toast(e.message, true); return; }
+  try { ADMIN_DATA.adjs = (await rpc('gift_stock_overview')).adjs || []; } catch(e){ ADMIN_DATA.adjs = []; }
   $('ovTime').textContent = `更新於 ${tw(Date.now())}・每分鐘自動更新`;
   renderOverview(); renderClaims(); renderRecon();
 }
@@ -1275,9 +1291,10 @@ function branchRows(){
     const st = stock[code] || {det:0, oil:0};
     const tin  = it => tr.filter(t => t.item===it && t.to_branch===code).reduce((s,t)=>s+t.qty,0);
     const tout = it => tr.filter(t => t.item===it && t.from_branch===code).reduce((s,t)=>s+t.qty,0);
-    const det = { orig: st.det, tin: tin('det'), tout: tout('det'), used: u.length };
-    const oil = { orig: st.oil, tin: tin('oil'), tout: tout('oil'), used: u.filter(x=>x.kind==='A').length };
-    [det, oil].forEach(o => o.left = o.orig + o.tin - o.tout - o.used);
+    const adj  = it => (ADMIN_DATA.adjs || []).filter(a => a.item===it && a.branch_code===code && (!day || a.biz_date <= day)).reduce((s,a)=>s+a.qty,0);
+    const det = { orig: st.det, tin: tin('det'), tout: tout('det'), adj: adj('det'), used: u.length };
+    const oil = { orig: st.oil, tin: tin('oil'), tout: tout('oil'), adj: adj('oil'), used: u.filter(x=>x.kind==='A').length };
+    [det, oil].forEach(o => o.left = o.orig + o.tin - o.tout + o.adj - o.used);
     return { code, name, nA, nB, cnt:c.length, det, oil };
   });
 }
@@ -1286,22 +1303,22 @@ function renderBranchTable(){
   const sum = k => rows.reduce((a,r)=>a+r[k],0);
   const sumI = (it,k) => rows.reduce((a,r)=>a+r[it][k],0);
   const tot = { nA:sum('nA'), nB:sum('nB'), cnt:sum('cnt'),
-    det:{orig:sumI('det','orig'),tin:sumI('det','tin'),tout:sumI('det','tout'),used:sumI('det','used'),left:sumI('det','left')},
-    oil:{orig:sumI('oil','orig'),tin:sumI('oil','tin'),tout:sumI('oil','tout'),used:sumI('oil','used'),left:sumI('oil','left')} };
-  const stk = o => `<td class="g">${money(o.orig)}</td><td>${o.tin?money(o.tin):'－'}</td><td>${o.tout?money(o.tout):'－'}</td><td>${money(o.used)}</td><td class="${o.left<0?'neg':'left'}">${money(o.left)}</td>`;
+    det:{orig:sumI('det','orig'),tin:sumI('det','tin'),tout:sumI('det','tout'),adj:sumI('det','adj'),used:sumI('det','used'),left:sumI('det','left')},
+    oil:{orig:sumI('oil','orig'),tin:sumI('oil','tin'),tout:sumI('oil','tout'),adj:sumI('oil','adj'),used:sumI('oil','used'),left:sumI('oil','left')} };
+  const stk = o => `<td class="g">${money(o.orig)}</td><td>${o.tin?money(o.tin):'－'}</td><td>${o.tout?money(o.tout):'－'}</td><td>${o.adj?(o.adj>0?'+':'')+money(o.adj):'－'}</td><td>${money(o.used)}</td><td class="${o.left<0?'neg':'left'}">${money(o.left)}</td>`;
   const cells = r => `<td class="n g">${money(r.nA)}</td><td class="n">${money(r.nB)}</td><td class="n">${money(r.cnt)}</td>${stk(r.det)}${stk(r.oil)}`;
-  const sub = ['原始','調入','撥出','已發','剩餘'];
+  const sub = ['原始','調入','撥出','調整','已發','剩餘'];
   $('ovBranch').innerHTML = `<thead><tr><th rowspan="2">分社</th><th colspan="3" class="g">領取人數<span class="sm">${day?rocDate(day):'累計'}</span></th>
-      <th colspan="5" class="g">洗衣精庫存<span class="sm">截至${day?'當日':'目前'}</span></th><th colspan="5" class="g">葵花油庫存<span class="sm">截至${day?'當日':'目前'}</span></th></tr>
+      <th colspan="6" class="g">洗衣精庫存<span class="sm">截至${day?'當日':'目前'}</span></th><th colspan="6" class="g">葵花油庫存<span class="sm">截至${day?'當日':'目前'}</span></th></tr>
     <tr><th class="g">A 組</th><th>B 組</th><th>合計</th>${[0,1].map(()=>sub.map((s,i)=>`<th${i?'':' class="g"'}>${s}</th>`).join('')).join('')}</tr></thead><tbody>`
     + rows.map(r => `<tr><td>${r.code} ${r.name}</td>${cells(r)}</tr>`).join('')
     + `<tr class="sum"><td>合計</td>${cells(tot)}</tr></tbody>`;
 }
 $('ovCsvBranch').onclick = () => {
   const day = $('ovDay').value, rows = branchRows();
-  const it = o => [o.orig, o.tin, o.tout, o.used, o.left];
+  const it = o => [o.orig, o.tin, o.tout, o.adj, o.used, o.left];
   csvDownload(`福利品分社統計_${day||'累計'}.csv`, [['分社代號','分社','A組人數(含葵花油)','B組人數','合計人數',
-      '洗衣精原始','洗衣精調入','洗衣精撥出','洗衣精已發','洗衣精剩餘','葵花油原始','葵花油調入','葵花油撥出','葵花油已發','葵花油剩餘'],
+      '洗衣精原始','洗衣精調入','洗衣精撥出','洗衣精調整','洗衣精已發','洗衣精剩餘','葵花油原始','葵花油調入','葵花油撥出','葵花油調整','葵花油已發','葵花油剩餘'],
     ...rows.map(r=>[r.code,r.name,r.nA,r.nB,r.cnt,...it(r.det),...it(r.oil)])]);
 };
 
@@ -1328,6 +1345,7 @@ function setupTransferForm(){
   }
 }
 async function loadStock(){
+  if (!$('adjBr').innerHTML) setupAdj();
   try { STOCK = await rpc('gift_stock_overview'); } catch(e){ toast(e.message, true); return; }
   $('stockTime').textContent = `更新於 ${tw(Date.now())}`;
   renderStock();
@@ -1341,6 +1359,26 @@ $('tfBtn').onclick = async () => {
   try { await rpc('gift_transfer_add', { p_item: $('tfItem').value, p_from: $('tfFrom').value, p_to: $('tfTo').value,
           p_qty: qty, p_date: ME.is_admin ? ($('tfDate').value || todayKey()) : null, p_note: $('tfNote').value });
     toast('已登記調撥'); $('tfQty').value = ''; $('tfNote').value = ''; loadStock(); if (ME.is_admin) loadAdmin(); }
+  catch(e){ toast(e.message, true); }
+};
+function setupAdj(){
+  const f = $('adjCard').querySelector('.tform');
+  $('adjBr').innerHTML = BRANCHES.map(([c,n]) => `<option value="${c}">${c} ${n}</option>`).join('');
+  $('adjDate').value = todayKey();
+  [f, $('adjReason').parentElement, $('adjBtn')].forEach(el => el.classList.toggle('hidden', !ME.is_admin));
+  if (!ME.is_admin) $('adjCard').querySelector('.muted').classList.add('hidden');
+}
+const adjNum = v => { const t = String(v).replace(/[－–—]/g,'-').replace(/[＋]/g,'+').replace(/\s/g,''); return t ? parseInt(t, 10) : 0; };
+$('adjSwap').onclick = () => { $('adjDet').value = '-1'; $('adjOil').value = '+1'; if (!$('adjReason').value) $('adjReason').value = '社員  葵花油換洗衣精'; $('adjReason').focus(); };
+$('adjBtn').onclick = async () => {
+  const det = adjNum($('adjDet').value), oil = adjNum($('adjOil').value);
+  if (isNaN(det) || isNaN(oil)) { toast('數量請填數字，例如 -1 或 +1', true); return; }
+  if (!det && !oil) { toast('請填調整數量', true); return; }
+  if (!$('adjReason').value.trim()) { toast('請填原因', true); return; }
+  const fmt = n => (n>0?'+':'') + n;
+  if (!confirm(`${brName($('adjBr').value)}\n${det?`洗衣精 ${fmt(det)}　`:''}${oil?`葵花油 ${fmt(oil)}`:''}\n原因：${$('adjReason').value.trim()}\n確定登記？`)) return;
+  try { await rpc('gift_adj_add', { p_branch:$('adjBr').value, p_date:$('adjDate').value || todayKey(), p_det:det, p_oil:oil, p_reason:$('adjReason').value });
+    toast('已登記庫存調整'); $('adjDet').value=''; $('adjOil').value=''; $('adjReason').value=''; loadStock(); loadAdmin(); }
   catch(e){ toast(e.message, true); }
 };
 function renderStock(){
@@ -1361,20 +1399,31 @@ function renderStock(){
   const rows = S.map(s => {
     const tin  = it => T.filter(t => t.item===it && t.to_branch===s.branch_code).reduce((a,t)=>a+t.qty,0);
     const tout = it => T.filter(t => t.item===it && t.from_branch===s.branch_code).reduce((a,t)=>a+t.qty,0);
-    const det = { orig:s.det, tin:tin('det'), tout:tout('det'), used:s.used_det };
-    const oil = { orig:s.oil, tin:tin('oil'), tout:tout('oil'), used:s.used_oil };
-    [det, oil].forEach(o => o.left = o.orig + o.tin - o.tout - o.used);
+    const det = { orig:s.det, tin:tin('det'), tout:tout('det'), adj:s.adj_det||0, used:s.used_det };
+    const oil = { orig:s.oil, tin:tin('oil'), tout:tout('oil'), adj:s.adj_oil||0, used:s.used_oil };
+    [det, oil].forEach(o => o.left = o.orig + o.tin - o.tout + o.adj - o.used);
     return { code:s.branch_code, det, oil };
   });
   const sumI = (it,k) => rows.reduce((a,r)=>a+r[it][k],0);
   const tot = { code:'', det:{}, oil:{} };
-  ['orig','tin','tout','used','left'].forEach(k => { tot.det[k]=sumI('det',k); tot.oil[k]=sumI('oil',k); });
-  const stk = o => `<td class="g">${money(o.orig)}</td><td>${o.tin?money(o.tin):'－'}</td><td>${o.tout?money(o.tout):'－'}</td><td>${money(o.used)}</td><td class="${o.left<0?'neg':'left'}">${money(o.left)}</td>`;
-  const sub = ['原始','調入','撥出','已發','剩餘'];
-  $('stockAll').innerHTML = `<thead><tr><th rowspan="2">分社</th><th colspan="5" class="g">洗衣精</th><th colspan="5" class="g">葵花油</th></tr>
+  ['orig','tin','tout','adj','used','left'].forEach(k => { tot.det[k]=sumI('det',k); tot.oil[k]=sumI('oil',k); });
+  const stk = o => `<td class="g">${money(o.orig)}</td><td>${o.tin?money(o.tin):'－'}</td><td>${o.tout?money(o.tout):'－'}</td><td>${o.adj?(o.adj>0?'+':'')+money(o.adj):'－'}</td><td>${money(o.used)}</td><td class="${o.left<0?'neg':'left'}">${money(o.left)}</td>`;
+  const sub = ['原始','調入','撥出','調整','已發','剩餘'];
+  $('stockAll').innerHTML = `<thead><tr><th rowspan="2">分社</th><th colspan="6" class="g">洗衣精</th><th colspan="6" class="g">葵花油</th></tr>
     <tr>${[0,1].map(()=>sub.map((s,i)=>`<th${i?'':' class="g"'}>${s}</th>`).join('')).join('')}</tr></thead><tbody>`
     + rows.map(r => `<tr class="${!ME.is_admin && !ME.is_pr && r.code===ME.branch_code ? 'me' : ''}"><td>${esc(brName(r.code))}</td>${stk(r.det)}${stk(r.oil)}</tr>`).join('')
     + `<tr class="sum"><td>合計</td>${stk(tot.det)}${stk(tot.oil)}</tr></tbody>`;
+  // 庫存調整紀錄
+  const A = STOCK.adjs || [];
+  $('adjTable').innerHTML = `<thead><tr><th>日期</th><th>分社</th><th>品項</th><th class="n">數量</th><th>原因</th>${ME.is_admin?'<th></th>':''}</tr></thead><tbody>`
+    + (A.length ? A.map(a => `<tr><td>${rocDate(a.biz_date)}</td><td>${esc(brName(a.branch_code))}</td><td>${ITEM_NAME[a.item]}</td>
+        <td class="n">${a.qty>0?'+':''}${money(a.qty)}</td><td>${esc(a.reason)}</td>
+        ${ME.is_admin?`<td><button class="btn btn-soft" style="font-size:15px;padding:4px 10px" data-adjcancel="${a.id}">取消</button></td>`:''}</tr>`).join('')
+      : `<tr><td colspan="6" class="muted">尚無調整紀錄</td></tr>`) + `</tbody>`;
+  $('adjTable').querySelectorAll('[data-adjcancel]').forEach(b => b.onclick = async () => {
+    if (!confirm('確定取消這筆庫存調整？')) return;
+    try { await rpc('gift_adj_cancel', { p_id:+b.dataset.adjcancel }); toast('已取消'); loadStock(); loadAdmin(); } catch(e){ toast(e.message, true); }
+  });
   // 原始庫存（管理員可改）
   if (!ME.is_admin) return;
   const totO = k => S.reduce((a,s)=>a+s[k],0);
